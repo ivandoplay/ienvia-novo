@@ -19,6 +19,10 @@ Guia ampliado: [passagem para outra IA](PASSAGEM-PARA-OUTRA-IA.md). Texto de abe
 
 Foram publicadas correções 6.4.3/6.4.4 de reconexão, preservação de mensagens sem conteúdo e processamento de filas com sessão ativa. Testes locais dessas versões não encerraram a falha de entrada relatada pelo usuário. **Conectado, envio aceito e captura visual de uma saída não provam recebimento ou recuperação de histórico.**
 
+### Correções locais do motor (28/11/2026, não publicadas)
+
+O pacote continua **6.4.4**; nada foi publicado nem validado com chip real. Alterações testadas localmente: comando de conexão antigo não derruba sessão nova; mídia acima de 25 MB é marcada como `too_large` (com aviso ao painel) em vez de travar a fila; mídia expirada usa `reuploadRequest` do Baileys; leituras pendentes são podadas após 7 dias; `receivedPendingNotifications`/`isLatest` marcam sincronização; página local ganhou Host restrito, comparação de token em tempo constante, CSP e novo visual; o painel do terminal foi redesenhado. Verificação: 137 testes do motor e 1.152 do painel passando, `check` e `lint` limpos. Ainda **não há prova de recebimento real**.
+
 ### Recuperação com Evolution
 
 A recuperação operacional obteve registros de conversas/mensagens e identificou contatos por evidências de IDs reais de mensagens. Uma lista privada de pendências foi produzida, com cobertura parcial explícita. Não usar esses registros como fixtures nem considerar a lista permanentemente atualizada. Grupos, eventos de protocolo, conversas não lidas e conversas sem resposta são coisas diferentes.

@@ -128,8 +128,11 @@ test('token local é criado uma vez e reaproveitado', () => {
   const segundo = lerTokenLocal(rootDir);
   assert.equal(primeiro.token, segundo.token);
   assert.ok(primeiro.token.length >= 32);
-  const modo = fs.statSync(primeiro.arquivo).mode & 0o777;
-  assert.equal(modo, 0o600);
+  // No Windows o chmod não reflete permissões POSIX; a checagem só vale em Linux/Termux.
+  if (process.platform !== 'win32') {
+    const modo = fs.statSync(primeiro.arquivo).mode & 0o777;
+    assert.equal(modo, 0o600);
+  }
 });
 
 test('html escapa o nome do aparelho (sem injeção na página)', () => {

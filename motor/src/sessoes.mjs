@@ -42,10 +42,12 @@ export function normalizarJidParaContato(jid) {
 }
 
 export function normalizarTimestampMsg(ts) {
-  let num = Number(ts);
+  // Baileys pode entregar Long (protótipo) além de número ou string.
+  const num = ts && typeof ts === 'object' && Number.isInteger(ts.low) && Number.isInteger(ts.high)
+    ? (ts.high >>> 0) * 4294967296 + (ts.low >>> 0)
+    : Number(ts);
   if (!Number.isFinite(num) || num <= 0) return new Date().toISOString();
-  if (num < 1e11) num *= 1000;
-  return new Date(num).toISOString();
+  return new Date(num < 1e11 ? num * 1000 : num).toISOString();
 }
 
 export function extrairConteudoMensagemBaileys(msg) {
@@ -54,8 +56,12 @@ export function extrairConteudoMensagemBaileys(msg) {
   if (msg.message.viewOnceMessage || msg.message.viewOnceMessageV2 || msg.message.viewOnceMessageV2Extension) {
     return null;
   }
-  const inner = msg.message.ephemeralMessage?.message || msg.message;
+  const base = msg.message.ephemeralMessage?.message || msg.message;
+  // Documento enviado com legenda chega embrulhado; desembrulhar antes de classificar.
+  const inner = base?.documentWithCaptionMessage?.message || base;
   if (!inner) return null;
+  // Ver uma vez pode vir embrulhado dentro de mensagem efêmera; nunca processar o conteúdo.
+  if (inner.viewOnceMessage || inner.viewOnceMessageV2 || inner.viewOnceMessageV2Extension) return null;
 
   const texto =
     inner.conversation ||
@@ -63,6 +69,10 @@ export function extrairConteudoMensagemBaileys(msg) {
     inner.imageMessage?.caption ||
     inner.videoMessage?.caption ||
     inner.documentMessage?.caption ||
+    inner.buttonsResponseMessage?.selectedDisplayText ||
+    inner.listResponseMessage?.title ||
+    inner.listResponseMessage?.singleSelectReply?.selectedRowId ||
+    inner.templateButtonReplyMessage?.selectedDisplayText ||
     '';
 
   const textoSeguro = String(texto).replace(/\0/g, '').slice(0, MAX_TEXTO).trim();
@@ -80,14 +90,15 @@ export function extrairConteudoMensagemBaileys(msg) {
       mediaMessage: msg,
     };
   }
-  if (inner.videoMessage) {
+  const video = inner.videoMessage || inner.ptvMessage;
+  if (video) {
     return {
       text: textoSeguro,
       media: {
         kind: 'video',
-        mime: inner.videoMessage.mimetype || 'video/mp4',
-        size: Number(inner.videoMessage.fileLength || 0) || undefined,
-        duration: inner.videoMessage.seconds || undefined,
+        mime: video.mimetype || 'video/mp4',
+        size: Number(video.fileLength || 0) || undefined,
+        duration: video.seconds || undefined,
       },
       mediaMessage: msg,
     };
@@ -134,9 +145,11 @@ export function extrairConteudoMensagemBaileys(msg) {
 }
 
 export class SupervisorDeSessoes {
-  constructor({ rootDir, panelUrl, deviceToken, fetchFn = fetch, onLog = console.log, socketFactory = makeWASocket, authFactory = useMultiFileAuthState, versionFactory = fetchLatestBaileysVersion, voiceFactory = prepararMensagemDeVoz }) {
+  constructor({ rootDir, panelUrl, deviceToken, fetchFn = fetch, onLog = console.log, socketFactory = makeWASocket, authFactory = useMultiFileAuthState, versionFactory = fetchLatestBaileysVersion, voiceFactory = prepararMensagemDeVoz, downloadFactory = downloadMediaMessage, connectTimeoutMs = 45_000 }) {
     this.historicoConexao = abrirDiagnosticoConexao(rootDir);
     this.voiceFactory = voiceFactory;
+    this.downloadFactory = downloadFactory;
+    this.connectTimeoutMs = connectTimeoutMs;
     this.socketFactory = socketFactory; this.authFactory = authFactory; this.versionFactory = versionFactory;
     this.reconexoes = new Map();
     this.geracoes = new Map();
@@ -146,6 +159,7 @@ export class SupervisorDeSessoes {
     this.diagnosticos = new Map();
     this.historicoRecebido = 0;
     this.ultimoHistorico = 0;
+    this.sincronizacoes = new Map();
     this.enviosAtivos = 0;
     this.retornosFila = new Map();
     this.nomesContatos = new Map();
@@ -221,6 +235,7 @@ export class SupervisorDeSessoes {
     await this.pararSessao(instanceId, false, true);
     const inicioConexao = Date.now();
     this.estados.set(instanceId, { estado: 'connecting', desde: this.estados.get(instanceId)?.desde });
+    this.sincronizacoes.delete(instanceId);
     const pasta = this.pastaDaSessao(instanceId);
     fs.mkdirSync(pasta, { recursive: true, mode: 0o700 });
 
@@ -255,7 +270,10 @@ export class SupervisorDeSessoes {
     const registro = { sock, status: 'connecting', qrTimer: null, codeRequested: false, estabelecida: false };
     this.sessoes.set(instanceId, registro);
 
-    sock.ev.on('creds.update', saveCreds);
+    sock.ev.on('creds.update', () => {
+      // Uma falha de disco não pode virar rejeição não tratada e derrubar o processo.
+      Promise.resolve(saveCreds()).catch((err) => this.onLog(`[motor] Credenciais não salvas: ${err.message}`));
+    });
     this.registrarRecibos(sock, instanceId);
     // Contadores sem conteúdo, números, chaves de sessão ou payloads de terceiros.
     sock.ws?.on?.('CB:message', (node) => {
@@ -267,7 +285,9 @@ export class SupervisorDeSessoes {
 
     sock.ev.on('connection.update', async (update) => {
       if (this.sessoes.get(instanceId)?.sock !== sock) return;
-      const { connection, lastDisconnect, qr } = update;
+      const { connection, lastDisconnect, qr, receivedPendingNotifications } = update;
+
+      if (receivedPendingNotifications === true) this.sincronizacoes.set(instanceId, Date.now());
 
       if (qr && mode === 'qr') {
         try {
@@ -374,7 +394,8 @@ export class SupervisorDeSessoes {
     };
     sock.ev.on('contacts.upsert',guardarMapeamentos);
     sock.ev.on('contacts.update',guardarMapeamentos);
-    sock.ev.on('messaging-history.set', ({ messages, contacts, chats }) => {
+    sock.ev.on('messaging-history.set', ({ messages, contacts, chats, isLatest }) => {
+      if (isLatest === true) this.sincronizacoes.set(instanceId, Date.now());
       void guardarMapeamentos(contacts||[]);
       this.historicoRecebido += (messages || []).filter(m=>!ignorarConversa({msg:JSON.stringify(m)})).length;
       this.ultimoHistorico = Date.now();
@@ -483,9 +504,10 @@ export class SupervisorDeSessoes {
           }
           const r = await this.chamarApi('/api/motor/eventos', { historical: item.valor.historical === true, instance_id: instanceId, event_id: msg.key.id, sender_jid: jid, push_name: msg.pushName || this.nomesContatos.get(instanceId + ':' + msg.key?.remoteJid) || this.nomesContatos.get(instanceId + ':' + jid) || '', body_text: x.text, occurred_at: normalizarTimestampMsg(msg.messageTimestamp), from_me: Boolean(msg.key.fromMe), media: x.media });
           if (['accepted','duplicate'].includes(r.result) && r.message_id && ['pending','failed'].includes(r.media?.status) && x.mediaMessage) {
-            await this.enviarMidiaRecebida(r.message_id, x.mediaMessage, x.media);
+            await this.enviarMidiaRecebida(r.message_id, x.mediaMessage, x.media, sock);
           }
           if (['accepted','duplicate','ignored'].includes(r.result)) { this.diagnostico(instanceId).apiConfirmadas++; if(!msg.key.fromMe&&r.result!=='ignored'){this.diagnostico(instanceId).ultimaEntradaConfirmada=Date.now();this.diagnostico(instanceId).entradasConfirmadas=(this.diagnostico(instanceId).entradasConfirmadas||0)+1;} this.filaHistorico.confirmar(item.nome); this.retornosFila.delete(item.nome); }
+          else throw new Error(`Resposta inesperada do painel: ${String(r.result)}`);
         } catch (err) {
           this.diagnostico(instanceId).apiFalhas++;
           const tentativas = (this.retornosFila.get(item.nome)?.tentativas || 0) + 1;
@@ -496,10 +518,24 @@ export class SupervisorDeSessoes {
     } finally { this.escoandoHistorico.delete(tipo); }
   }
 
-  async enviarMidiaRecebida(messageId, msg, mediaMeta) {
-    const buffer = await downloadMediaMessage(msg, 'buffer', {}, { logger });
+  async enviarMidiaRecebida(messageId, msg, mediaMeta, sock = null) {
+    // O metadado já informa o tamanho: não baixar 30/100 MB para depois recusar.
+    const declarado = Number(mediaMeta?.size || 0);
+    if (declarado > LIMITE_MIDIA_BYTES) {
+      await this.marcarMidiaGrande(messageId, mediaMeta, declarado);
+      return;
+    }
+    const contexto = { logger };
+    // Documentação Baileys: mídia expirada (404/410) pode ser pedida de novo ao aparelho.
+    if (typeof sock?.updateMediaMessage === 'function') contexto.reuploadRequest = sock.updateMediaMessage;
+    const buffer = await this.downloadFactory(msg, 'buffer', {}, contexto);
     if (!Buffer.isBuffer(buffer) || buffer.length === 0) throw new Error('Midia indisponivel; nova tentativa posterior.');
-    if (buffer.length > LIMITE_MIDIA_BYTES) throw new Error('Midia acima do limite de 25 MB.');
+    // Acima do limite: o painel precisa marcar "grande demais" para a mensagem não ficar
+    // eternamente pendente. Sem esse aviso, a fila retentaria o mesmo arquivo para sempre.
+    if (buffer.length > LIMITE_MIDIA_BYTES) {
+      await this.marcarMidiaGrande(messageId, mediaMeta, buffer.length);
+      return;
+    }
     const sha256 = crypto.createHash('sha256').update(buffer).digest('hex');
     const url = `${this.panelUrl}/api/motor/midia?message_id=${encodeURIComponent(messageId)}`;
     const resp = await this.fetchFn(url, {
@@ -511,8 +547,29 @@ export class SupervisorDeSessoes {
       body: buffer,
       signal: AbortSignal.timeout(45_000),
     });
+    // 413 é resposta definitiva: o painel já registrou "too_large" e a fila pode avançar.
+    if (resp.status === 413) return;
     if (!resp.ok) {
       throw new Error(`Upload de mídia falhou: HTTP ${resp.status}`);
+    }
+  }
+
+  async marcarMidiaGrande(messageId, mediaMeta, tamanho) {
+    const url = `${this.panelUrl}/api/motor/midia?message_id=${encodeURIComponent(messageId)}`;
+    try {
+      const resp = await this.fetchFn(url, {
+        method: 'POST',
+        headers: this.headers({
+          'content-type': mediaMeta.mime || 'application/octet-stream',
+          'x-ienvia-media-too-large': String(tamanho),
+        }),
+        signal: AbortSignal.timeout(20_000),
+      });
+      if (resp.status !== 413) {
+        this.onLog(`[motor] Painel não registrou mídia acima do limite (HTTP ${resp.status}). Atualize o painel para não deixar a mensagem pendente.`);
+      }
+    } catch (err) {
+      this.onLog(`[motor] Não foi possível avisar sobre mídia acima do limite: ${err.message}`);
     }
   }
 
@@ -574,21 +631,28 @@ export class SupervisorDeSessoes {
           return;
         }
         let timeout;
+        let geracaoDaTentativa = -1;
         try {
           await new Promise((resolve, reject) => {
-            timeout = setTimeout(() => reject(new Error('Tempo esgotado: WhatsApp não disponibilizou QR/código em 45 segundos.')), 45_000);
-            this.iniciarConexao(cmd.instance_id, {
+            timeout = setTimeout(() => reject(new Error(`Tempo esgotado: WhatsApp não disponibilizou QR/código em ${Math.round(this.connectTimeoutMs / 1000)} segundos.`)), this.connectTimeoutMs);
+            const promessa = this.iniciarConexao(cmd.instance_id, {
               mode: cmd.command_type === 'connect_code' ? 'code' : 'qr',
               phone: cmd.payload?.phone,
               onReady: resolve,
               onFailure: reject,
               recuperarSessao: true,
-            }).catch(reject);
+            });
+            // A geração identifica esta tentativa. Se um comando mais novo já abriu outra
+            // sessão, o atraso deste aqui não pode derrubar a conexão nova.
+            geracaoDaTentativa = this.geracoes.get(cmd.instance_id) ?? -1;
+            promessa.catch(reject);
           });
           await concluir('succeeded');
         } catch (err) {
-          await this.pararSessao(cmd.instance_id, false);
-          await this.chamarApi('/api/motor/estado', { instance_id: cmd.instance_id, status: 'disconnected' }).catch(() => undefined);
+          if ((this.geracoes.get(cmd.instance_id) ?? -1) === geracaoDaTentativa) {
+            await this.pararSessao(cmd.instance_id, false);
+            await this.chamarApi('/api/motor/estado', { instance_id: cmd.instance_id, status: 'disconnected' }).catch(() => undefined);
+          }
           await concluir('failed', { error_detail: String(err.message).slice(0, 500) });
         } finally { clearTimeout(timeout); }
         return;

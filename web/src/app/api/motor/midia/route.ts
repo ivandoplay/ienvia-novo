@@ -90,6 +90,21 @@ export async function POST(req: Request) {
     return NextResponse.json({ erro: 'Mídia não encontrada.' }, { status: 404 });
   }
 
+  // O motor avisa o tamanho declarado quando o arquivo passa do limite e não envia o corpo.
+  // Sem esse caminho, a mensagem ficaria pendente e o motor retentaria o download para sempre.
+  const declarado = Number(req.headers.get('x-ienvia-media-too-large') ?? 0);
+  if (Number.isFinite(declarado) && declarado > LIMITE_BYTES) {
+    await supabase.rpc('complete_media_download', {
+      p_workspace_id: auth.workspace_id,
+      p_message_id: messageId,
+      p_outcome: 'too_large',
+      p_content_type: auth.content_type ?? 'application/octet-stream',
+      p_byte_size: Math.round(declarado),
+      p_sha256_hex: null,
+    });
+    return NextResponse.json({ erro: 'Arquivo excede o limite de 25 MB.', too_large: true }, { status: 413 });
+  }
+
   const buffer = Buffer.from(await req.arrayBuffer());
   if (buffer.length === 0) return NextResponse.json({ erro: 'Arquivo vazio.' }, { status: 400 });
   if (buffer.length > LIMITE_BYTES) {

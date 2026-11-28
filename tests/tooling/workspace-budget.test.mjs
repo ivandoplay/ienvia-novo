@@ -11,7 +11,8 @@ test('orçamento ignora gerados e aliases, mas conta arquivos privados normais',
     await writeFile(path.join(root,'.env'),'12345');
     await mkdir(path.join(root,'.cache'));
     await writeFile(path.join(root,'.cache','temporario'),'x'.repeat(100));
-    await symlink(root,path.join(root,'alias'));
+    // No Windows, symlink de diretório exige privilégio; junction testa o mesmo caminho.
+    await symlink(root,path.join(root,'alias'),process.platform === 'win32' ? 'junction' : 'dir');
     const r = await measure(root);
     assert.equal(r.bytes,8); assert.equal(r.files,2); assert.equal(r.ok,true);
   } finally { await rm(root,{recursive:true,force:true}); }

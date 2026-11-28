@@ -20,6 +20,7 @@ export default defineConfig({
           name: 'shared',
           include: ['shared/test/**/*.test.ts'],
           environment: 'node',
+          sequence: { groupOrder: 1 },
         },
       },
       {
@@ -42,6 +43,7 @@ export default defineConfig({
           name: 'web',
           include: ['web/test/**/*.test.ts'],
           environment: 'node',
+          sequence: { groupOrder: 2 },
         },
       },
       {
@@ -74,6 +76,7 @@ export default defineConfig({
           execArgv: ['--liftoff-only'],
           testTimeout: 120_000,
           hookTimeout: 120_000,
+          sequence: { groupOrder: 3 },
         },
       },
     ],

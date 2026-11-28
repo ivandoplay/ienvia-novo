@@ -4,7 +4,14 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 
 export function ignorarConversa(valor){
-  try{const jid=JSON.parse(valor.msg)?.key?.remoteJid;return typeof jid==='string'&&(jid.endsWith('@g.us')||jid.endsWith('@broadcast')||jid.endsWith('@newsletter'));}catch{return false;}
+  try{
+    const msg=JSON.parse(valor.msg)?.message;
+    const base=msg?.ephemeralMessage?.message||msg;
+    // Grupos, canais e "ver uma vez" nunca são importados nem enviados ao painel.
+    if(base?.viewOnceMessage||base?.viewOnceMessageV2||base?.viewOnceMessageV2Extension)return true;
+    const jid=JSON.parse(valor.msg)?.key?.remoteJid;
+    return typeof jid==='string'&&(jid.endsWith('@g.us')||jid.endsWith('@broadcast')||jid.endsWith('@newsletter'));
+  }catch{return false;}
 }
 
 export function abrirFila(diretorio, { diasHistorico = null } = {}) {
@@ -55,7 +62,9 @@ export function abrirFila(diretorio, { diasHistorico = null } = {}) {
     const itens=[];
     for (const nome of lote) {
       try { itens.push({nome,valor:JSON.parse(fs.readFileSync(path.join(diretorio,nome),'utf8'))}); }
-      catch { grupos[grupo].delete(nome);grupoDe.delete(nome); }
+      catch {
+        grupos[grupo].delete(nome);vistos[grupo].delete(nome);grupoDe.delete(nome);origens.delete(nome);datas.delete(nome);caches[grupo]=null;
+      }
     }
     return itens;
   }

@@ -13,11 +13,28 @@ export class PresencaDeResposta {
   constructor({ rootDir, wait = esperar, onLog = () => {} }) {
     this.fila = abrirFila(path.join(rootDir, 'data', 'leituras-pendentes'));
     this.wait = wait; this.onLog = onLog;
+    this.recebidos = 0;
   }
   receber(instanceId, msg) {
     const key = msg?.key;
     if (!key?.id || key.fromMe || !key.remoteJid || key.remoteJid.endsWith('@g.us') || key.remoteJid === 'status@broadcast') return;
     this.fila.guardar(`${instanceId}:${key.remoteJid}:${key.id}`, { historical: false, instanceId, key, receivedAt: Date.now() });
+    this.recebidos++;
+    // Sem poda, conversas que nunca são respondidas acumulariam recibos de leitura para sempre.
+    if (this.recebidos % 250 === 0) this.limparExpirados();
+  }
+  limparExpirados(agora = Date.now()) {
+    const total = this.fila.contagem().live;
+    if (!total) return 0;
+    let removidos = 0;
+    for (const item of this.fila.listar(total, 'live')) {
+      const recebido = Number(item.valor?.receivedAt);
+      if (!Number.isFinite(recebido) || agora - recebido > 7 * 86400000) {
+        this.fila.confirmar(item.nome);
+        removidos++;
+      }
+    }
+    return removidos;
   }
   selecionar(instanceId, jid) {
     const itens = this.fila.listar(this.fila.contagem().live, 'live');
