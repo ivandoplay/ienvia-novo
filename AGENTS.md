@@ -8,3 +8,6 @@
 6. Testes por pacote estão indexados em `tests/README.md`; artefatos gerados vão para `.cache`, não para código.
 7. Checar tipos, testes pertinentes, build e segredos; conferir orçamento do workspace antes de encerrar.
 8. Atualizar o estado e as pendências documentadas; não declarar entrada de WhatsApp resolvida só porque há conexão/saída.
+
+9. O protótipo novo está em `laboratorios/motor-novo/`; ler seu README. Não confundir protótipo, motor existente e diagnósticos privados.
+10. O estado privado contém o ponto de parada dos envios; jamais retomar um sender só porque ele existe. Reconciliar idempotências e confirmar autorização vigente.

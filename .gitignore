@@ -48,3 +48,12 @@ docs/auditoria-antes-depois.html
 /backups/
 *.aesgcm
 *.tar.xz
+
+# Qualquer laboratório: dados reais e autenticação nunca pertencem ao Git
+**/private/
+**/privado/
+**/wa_auth/
+**/wa_auth_*/
+**/.runtime/
+/laboratorios/**/data/
+/laboratorios/**/backups/

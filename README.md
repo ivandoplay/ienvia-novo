@@ -22,7 +22,8 @@ O resumo mantido está em **[docs/CONTINUIDADE.md](docs/CONTINUIDADE.md)**. Ele 
 
 - Organização e recuperação: [docs/ORGANIZACAO.md](docs/ORGANIZACAO.md).
 - Índice único dos testes: [tests/README.md](tests/README.md).
-- Motor publicado: 6.4.1; alterações de documentação não mudam a versão do motor.
+- Motor existente: pacote 6.4.4; conferir conexão e instalação real antes de operar.
+- Motor novo independente: [`laboratorios/motor-novo/`](laboratorios/motor-novo/README.md), ainda sem conexão ou APIs.
 - Código, testes e documentos ficam no Git. Credenciais, sessões, listas e evidências pesadas ficam fora dele.
 - Histórico de imagens não foi reescrito: artefatos antigos continuam no histórico Git; a cópia local foi arquivada privadamente.
 
@@ -36,7 +37,7 @@ cloudflare/  Porteiro Cloudflare Worker (`porteiro/`) com filtro na borda e fail
 docs/        O plano, a lista do que fica e do que sai e a documentação do projeto.
 ```
 
-O motor local do WhatsApp (pasta `motor/`) entra na Fase 4.
+O motor existente está em `motor/`. O protótipo novo em `laboratorios/motor-novo/` não o substitui.
 
 ## Rodar no seu computador
 

@@ -2,7 +2,7 @@
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 const files = execFileSync('git', ['ls-files', '-z'], { encoding: 'utf8' }).split('\0').filter(Boolean);
-const forbidden = /(^|\/)(?:node_modules|\.cache|\.next|test-results|playwright-report|wa_auth|data|\.runtime)(\/|$)|(^|\/)\.env(?:\.|$)/;
+const forbidden = /(^|\/)(?:node_modules|\.cache|\.next|test-results|playwright-report|private|privado|wa_auth|data|\.runtime)(\/|$)|(^|\/)\.env(?:\.|$)/;
 const findings = [];
 for (const file of files) {
   if (file.endsWith('.env.example')) continue;

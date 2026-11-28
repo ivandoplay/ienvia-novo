@@ -8,6 +8,7 @@ Execute comandos na raiz do repositório, exceto quando indicado. Testes automat
 | Banco, isolamento, RLS e integrações em memória | `supabase/tests/`, `web/test-com-banco/` | `npm run test:db` |
 | Navegador (desktop e celular) | `web/e2e/` | `npm run test:e2e` |
 | Regras de orçamento/ferramentas | `tests/tooling/` | `npm run test:tooling` |
+| Protótipo independente do motor | `laboratorios/motor-novo/tests/` | `npm run test:motor-novo` |
 | Runtime do motor | `motor/test/` | `cd motor && npm test` |
 | Tipos e contratos | configurações dos pacotes | `npm run check` |
 | Build de produção | `web/` | `npm run build` |

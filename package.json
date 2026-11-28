@@ -24,7 +24,8 @@
     "verificar": "npm run check && npm run lint && npm test && npm run build && npm run test:e2e",
     "workspace:check": "node scripts/workspace-budget.mjs",
     "repo:check": "node scripts/repo-check.mjs",
-    "test:tooling": "node --test tests/tooling/*.test.mjs"
+    "test:tooling": "node --test tests/tooling/*.test.mjs",
+    "test:motor-novo": "npm test --prefix laboratorios/motor-novo"
   },
   "devDependencies": {
     "@electric-sql/pglite": "0.5.16",

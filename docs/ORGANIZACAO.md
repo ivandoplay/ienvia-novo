@@ -6,6 +6,7 @@
 /home/user/
 ├── COMECE-AQUI.md              entrada e mapa de recuperação
 ├── ienvia/                    ÚNICA árvore ativa do projeto e Git
+├── ienvia-motor-novo → ienvia/laboratorios/motor-novo/ (alias, não outra cópia)
 ├── operacao/                  campanha real, recibos e ferramentas privadas
 │   ├── ESTADO-PRIVADO.md
 │   ├── campanhas/veiculos-fortaleza/
@@ -29,7 +30,9 @@ Aliases `motor-640-consolidacao → ienvia` e `campanha-veiculos → operacao/ca
 | `web/src/` | Produto web: telas, rotas, ações de servidor e integrações |
 | `web/public/` | Recursos estáticos necessários ao produto |
 | `shared/src/` | Regras puras compartilhadas |
-| `motor/src/` | Runtime do motor e supervisor |
+| `motor/src/` | Runtime do motor existente e supervisor |
+| `laboratorios/motor-novo/src/` | Protótipo independente, ainda sem conexão |
+| `laboratorios/motor-novo/tests/` | Testes sintéticos exclusivos do protótipo |
 | `supabase/migrations/` | Migrações versionadas, não reaplicar histórico em produção |
 | `supabase/functions/` | Edge Functions |
 | `cloudflare/`, `landing/` | Porteiro e site institucional |
@@ -62,3 +65,12 @@ O recibo com IDs do Drive está em `/home/user/arquivo/privado/recibo-drive.json
 A chave é `/home/user/arquivo/privado/chave-backup.json` (permissão 0600); **nunca** publicar esse arquivo. Perder a chave impede a recuperação. O proprietário deve guardar uma cópia em armazenamento privado seguro, separada das partes cifradas.
 
 Baixar as duas partes e executar `scripts/recuperar-arquivo-privado.py` conforme `--help`. O utilitário valida as tags de autenticação e o SHA-256 antes de concluir. Ele não extrai automaticamente sobre o projeto, não lê o `.env` e não altera produção.
+
+## Organização consolidada nesta entrega
+
+- O motor novo foi incorporado ao Git em `laboratorios/motor-novo/`; o caminho antigo do workspace virou somente alias de compatibilidade. Não criar uma segunda árvore.
+- Documentação pública descreve arquitetura e estado técnico; o ponto de retomada operacional privado é `/home/user/operacao/ESTADO-PRIVADO.md`.
+- Recibos, planos reais, sessões e scripts de operação continuam em suas pastas privadas. Não foram movidos enquanto processos/caminhos podem depender deles, nem copiados para Git.
+- Fontes públicas consultadas foram arquivadas em `/home/user/arquivo/referencias-publicas/fontes-consultadas.tar.gz`, com manifesto e verificação de conteúdo. O diretório operacional de referências contém instruções de recuperação; cópia temporária de consulta em `.cache` não é a única cópia.
+- Não renomear testes de produção nem mover migrações históricas por estética: imports, configurações e identificadores são contratos. A nomenclatura do novo laboratório usa `src/` e `tests/`.
+- Branch de revisão: `chore/organizacao-workspace-e-motor-novo`. Push nessa branch não é autorização para merge/deploy de produção; provedores podem criar previews automáticos.
