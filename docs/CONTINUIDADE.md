@@ -2,6 +2,8 @@
 
 Este arquivo descreve o trabalho atual. Relatórios antigos não são prova do estado corrente de produção. Identificadores de clientes, credenciais, recibos e comandos operacionais reais ficam **fora do Git**.
 
+Guia ampliado: [passagem para outra IA](PASSAGEM-PARA-OUTRA-IA.md). Texto de abertura: [prompt de retomada](PROMPT-DE-RETOMADA.md).
+
 ## Onde trabalhar
 
 - Repositório canônico: `ivandoplay/ienvia-novo`, pasta `/home/user/ienvia`.

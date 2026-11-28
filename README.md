@@ -16,6 +16,11 @@ as decisões, está em [docs/PLANO.md](docs/PLANO.md). A lista do que fica e do 
 trabalho é feito, o que já foi feito e testado, o que falta e o que é cada arquivo), leia
 [docs/DOCUMENTACAO-DO-PROJETO.md](docs/DOCUMENTACAO-DO-PROJETO.md).
 
+## Passagem para outra IA
+
+- [Guia completo de passagem](docs/PASSAGEM-PARA-OUTRA-IA.md): decisões, implementação, limites, riscos e próxima entrega.
+- [Prompt de retomada](docs/PROMPT-DE-RETOMADA.md): texto pronto para iniciar outra sessão sem expor segredos.
+
 ## Estado atual e continuidade
 
 O resumo mantido está em **[docs/CONTINUIDADE.md](docs/CONTINUIDADE.md)**. Ele substitui resumos antigos de fases e explicita o que ainda não foi comprovado.

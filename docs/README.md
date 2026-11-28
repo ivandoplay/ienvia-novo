@@ -1,5 +1,7 @@
 # Ienvia — mapa para quem vai mexer (pessoa ou IA)
 
+**Assumindo o projeto em outra sessão? Leia [PASSAGEM-PARA-OUTRA-IA.md](PASSAGEM-PARA-OUTRA-IA.md) e use [PROMPT-DE-RETOMADA.md](PROMPT-DE-RETOMADA.md).**
+
 **Primeiro leia [CONTINUIDADE.md](CONTINUIDADE.md), [ORGANIZACAO.md](ORGANIZACAO.md) e o [índice de testes](../tests/README.md).** Eles descrevem o estado mais recente; o texto abaixo contém referências e decisões históricas.
 
 

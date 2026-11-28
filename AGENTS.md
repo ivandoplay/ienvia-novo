@@ -1,6 +1,6 @@
 # Entrada para manutenção do Ienvia
 
-1. Leia `docs/CONTINUIDADE.md`, `docs/ORGANIZACAO.md` e `tests/README.md` antes de alterar o código.
+1. Leia `docs/PASSAGEM-PARA-OUTRA-IA.md`, `docs/CONTINUIDADE.md`, `docs/ORGANIZACAO.md` e `tests/README.md` antes de alterar o código.
 2. Código canônico neste workspace: `/home/user/ienvia`; GitHub `ivandoplay/ienvia-novo`, `main`.
 3. Segredos, contatos, sessões e recibos ficam fora do repositório. Nunca imprimir nem commitar o `.env`.
 4. Há operação real em execução. Não usar campanhas/clientes como fixture, nem reenviar testes históricos.
