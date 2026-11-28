@@ -46,10 +46,11 @@ export function abrirFila(diretorio, { diasHistorico = null } = {}) {
     }
     indexada = true;
   }
-  function selecionar(grupo, limite) {
+  function selecionar(grupo, limite, aceitar = () => true) {
     const nomes=caches[grupo] ||= [...grupos[grupo]].sort((a,b)=>(datas.get(b)-datas.get(a))||a.localeCompare(b));
-    let disponiveis=nomes.filter(n=>!vistos[grupo].has(n));
-    if(!disponiveis.length){vistos[grupo].clear();disponiveis=nomes;}
+    const elegiveis=nomes.filter(n=>aceitar(n,origens.get(n)));
+    let disponiveis=elegiveis.filter(n=>!vistos[grupo].has(n));
+    if(!disponiveis.length){vistos[grupo].clear();disponiveis=elegiveis;}
     const lote=disponiveis.slice(0,limite);for(const n of lote)vistos[grupo].add(n);
     const itens=[];
     for (const nome of lote) {
@@ -75,12 +76,12 @@ export function abrirFila(diretorio, { diasHistorico = null } = {}) {
       fs.renameSync(tmp, arquivo);
       if (indexada) classificar(nome, valor);
     },
-    listar(limite = 20, tipo = 'all') {
+    listar(limite = 20, tipo = 'all', aceitar = () => true) {
       indexar();
       if (!['all','live','history'].includes(tipo)) throw new Error('Tipo de fila inválido.');
-      if (tipo !== 'all') return selecionar(tipo,limite);
-      const live = selecionar('live',limite);
-      return [...live,...selecionar('history',Math.max(0,limite-live.length))];
+      if (tipo !== 'all') return selecionar(tipo,limite,aceitar);
+      const live = selecionar('live',limite,aceitar);
+      return [...live,...selecionar('history',Math.max(0,limite-live.length),aceitar)];
     },
     haPendentes(tipo,aceitar=()=>true){indexar();return [...grupos[tipo]].some(n=>aceitar(n,origens.get(n)));},
     porInstancia() { indexar();const r={};for(const [nome,id] of origens){if(!id)continue;r[id] ||= {live:0,history:0};const g=grupoDe.get(nome);if(g)r[id][g]++;}return r; },

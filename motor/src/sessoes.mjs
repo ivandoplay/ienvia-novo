@@ -182,7 +182,8 @@ export class SupervisorDeSessoes {
   }
 
   diagnosticoOperacional() {
-    const motivos={};for(const v of this.retornosFila.values()){const m=v.motivo||'falha_temporaria';motivos[m]=(motivos[m]||0)+1;}
+    const motivos={};for(const [id,f] of Object.entries(this.filaHistorico.porInstancia()))if(!this.sessoes.get(id)?.sock)motivos.aguardando_sessao=(motivos.aguardando_sessao||0)+f.live+f.history;
+    for(const v of this.retornosFila.values()){const m=v.motivo||'falha_temporaria';if(m!=='aguardando_sessao')motivos[m]=(motivos[m]||0)+1;}
     for(const [id,d] of this.diagnosticos){const sessao=this.sessoes.get(id);d.socketRegistrado=Boolean(sessao?.sock);d.estadoSocket=sessao?.status||'ausente';}
     return { conexoes:this.historicoConexao.resumo(),pendenciasPorMotivo:motivos,filasPorInstancia:this.filaHistorico.porInstancia(),filas: this.filaHistorico.contagem(), identidadesPendentes: [...this.retornosFila.values()].filter(v=>v.motivo==='identidade_pendente').length, chips: Object.fromEntries(this.diagnosticos) };
   }
@@ -236,8 +237,11 @@ export class SupervisorDeSessoes {
     const sock = this.socketFactory({
       ...(version ? { version } : {}),
       auth: state,
-      logger: pino({ level: 'warn', hooks: { logMethod: () => {
-        this.diagnostico(instanceId).errosWhatsApp++;
+      logger: pino({ level: 'warn', hooks: { logMethod: (args) => {
+        const d=this.diagnostico(instanceId);d.errosWhatsApp++;
+        // Classifica falhas sem persistir texto do log, payloads ou material criptográfico.
+        const texto=(args||[]).map(a=>typeof a==='string'?a:a?.err?.message||'').join(' ');
+        if(/decrypt|ciphertext|bad mac|no session/i.test(texto))d.falhasDescriptografia=(d.falhasDescriptografia||0)+1;
       } } }),
       printQRInTerminal: false,
       markOnlineOnConnect: false,
@@ -253,6 +257,13 @@ export class SupervisorDeSessoes {
 
     sock.ev.on('creds.update', saveCreds);
     this.registrarRecibos(sock, instanceId);
+    // Contadores sem conteúdo, números, chaves de sessão ou payloads de terceiros.
+    sock.ws?.on?.('CB:message', (node) => {
+      if (this.sessoes.get(instanceId)?.sock !== sock) return;
+      const from=String(node?.attrs?.from||'');
+      if (/@(g\.us|broadcast|newsletter)$/.test(from)) return;
+      const d=this.diagnostico(instanceId);d.stanzasIndividuais=(d.stanzasIndividuais||0)+1;d.ultimaStanzaEm=Date.now();
+    });
 
     sock.ev.on('connection.update', async (update) => {
       if (this.sessoes.get(instanceId)?.sock !== sock) return;
@@ -374,7 +385,7 @@ export class SupervisorDeSessoes {
       }
       for (const msg of messages || []) {
         if (!msg.key?.id || ignorarConversa({msg:JSON.stringify(msg)}) || foraDaJanelaHistorica(msg)) continue;
-        try { this.filaHistorico.guardar(instanceId + ':' + msg.key.id, { instanceId, historical: true, msg: JSON.stringify(msg, BufferJSON.replacer) }); }
+        try { this.filaHistorico.guardar(instanceId + ':' + msg.key.id, { instanceId, historical: true, msg: JSON.stringify(msg, BufferJSON.replacer) }, { recuperarConteudo: true }); }
         catch (err) { this.onLog(`[motor] Histórico não salvo: ${err.message}`); }
       }
       this.onLog(`[motor] Histórico enfileirado: ${(messages || []).length} mensagens.`);
@@ -384,9 +395,12 @@ export class SupervisorDeSessoes {
       this.diagnostico(instanceId).upserts += (messages || []).length;
       for (const msg of messages || []) {
         if (!msg.key?.id || ignorarConversa({msg:JSON.stringify(msg)})) continue;
+        const diag=this.diagnostico(instanceId);
+        if(msg.key.fromMe===false){diag.entradasRecebidas=(diag.entradasRecebidas||0)+1;diag.ultimaEntradaRecebidaEm=Date.now();}
+        if(msg.messageStubType)diag.stubsRecebidos=(diag.stubsRecebidos||0)+1;
         if (ehMensagemHistorica(type, msg, inicioConexao) && foraDaJanelaHistorica(msg)) continue;
         if (!msg.message) this.diagnostico(instanceId).semConteudo++;
-        try { this.filaHistorico.guardar(instanceId + ':' + msg.key.id, { instanceId, historical: ehMensagemHistorica(type, msg, inicioConexao), msg: JSON.stringify(msg, BufferJSON.replacer) }, { recuperarConteudo: recuperada }); this.diagnostico(instanceId).enfileiradas++; }
+        try { this.filaHistorico.guardar(instanceId + ':' + msg.key.id, { instanceId, historical: ehMensagemHistorica(type, msg, inicioConexao), msg: JSON.stringify(msg, BufferJSON.replacer) }, { recuperarConteudo: true }); this.diagnostico(instanceId).enfileiradas++;if(msg.message)this.retornosFila.delete(crypto.createHash('sha256').update(instanceId+':'+msg.key.id).digest('hex')+'.json'); }
         catch (err) { this.onLog(`[motor] Entrada não salva: ${err.message}`); }
         if (type === 'notify' && !ehMensagemHistorica(type, msg, inicioConexao)) {
           try { this.presencaDeResposta.receber(instanceId, msg); }
@@ -441,7 +455,7 @@ export class SupervisorDeSessoes {
     if (this.encerrando || this.escoandoHistorico.has(tipo) || this.escoandoHistorico.has('all') || (tipo === 'all' && this.escoandoHistorico.size)) return;
     this.escoandoHistorico.add(tipo);
     try {
-      for (const item of this.filaHistorico.listar(tipo === 'history' ? 2 : 10, tipo)) {
+      for (const item of this.filaHistorico.listar(tipo === 'history' ? 2 : 10, tipo, (nome,id)=>Boolean(this.sessoes.get(id)?.sock)&&(this.retornosFila.get(nome)?.proxima||0)<=Date.now())) {
         if (this.encerrando) break;
         if(tipo==='history'&&this.filaHistorico.haPendentes('live',(n,id)=>Boolean(this.sessoes.get(id)?.sock)&&(this.retornosFila.get(n)?.proxima||0)<=Date.now()))break;
         if ((this.retornosFila.get(item.nome)?.proxima || 0) > Date.now()) continue;
@@ -459,12 +473,19 @@ export class SupervisorDeSessoes {
             continue;
           }
           const x = extrairConteudoMensagemBaileys(msg);
-          if (!x) { this.filaHistorico.confirmar(item.nome); continue; }
+          if (!x) {
+            if (!msg.message) {
+              this.retornosFila.set(item.nome,{tentativas:0,proxima:Date.now()+30000,motivo:'conteudo_pendente'});
+              continue;
+            }
+            const d=this.diagnostico(instanceId);d.conteudosNaoSuportados=(d.conteudosNaoSuportados||0)+1;
+            this.filaHistorico.confirmar(item.nome);this.retornosFila.delete(item.nome);continue;
+          }
           const r = await this.chamarApi('/api/motor/eventos', { historical: item.valor.historical === true, instance_id: instanceId, event_id: msg.key.id, sender_jid: jid, push_name: msg.pushName || this.nomesContatos.get(instanceId + ':' + msg.key?.remoteJid) || this.nomesContatos.get(instanceId + ':' + jid) || '', body_text: x.text, occurred_at: normalizarTimestampMsg(msg.messageTimestamp), from_me: Boolean(msg.key.fromMe), media: x.media });
           if (['accepted','duplicate'].includes(r.result) && r.message_id && ['pending','failed'].includes(r.media?.status) && x.mediaMessage) {
             await this.enviarMidiaRecebida(r.message_id, x.mediaMessage, x.media);
           }
-          if (['accepted','duplicate','ignored'].includes(r.result)) { this.diagnostico(instanceId).apiConfirmadas++; if(!msg.key.fromMe&&r.result!=='ignored'){this.diagnostico(instanceId).ultimaEntradaConfirmada=Date.now();} this.filaHistorico.confirmar(item.nome); this.retornosFila.delete(item.nome); }
+          if (['accepted','duplicate','ignored'].includes(r.result)) { this.diagnostico(instanceId).apiConfirmadas++; if(!msg.key.fromMe&&r.result!=='ignored'){this.diagnostico(instanceId).ultimaEntradaConfirmada=Date.now();this.diagnostico(instanceId).entradasConfirmadas=(this.diagnostico(instanceId).entradasConfirmadas||0)+1;} this.filaHistorico.confirmar(item.nome); this.retornosFila.delete(item.nome); }
         } catch (err) {
           this.diagnostico(instanceId).apiFalhas++;
           const tentativas = (this.retornosFila.get(item.nome)?.tentativas || 0) + 1;
