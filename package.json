@@ -25,7 +25,10 @@
     "workspace:check": "node scripts/workspace-budget.mjs",
     "repo:check": "node scripts/repo-check.mjs",
     "test:tooling": "node --test tests/tooling/*.test.mjs",
-    "test:motor-novo": "npm test --prefix laboratorios/motor-novo"
+    "test:motor-novo": "npm test --prefix laboratorios/motor-novo",
+    "test:motor": "vitest run --root src/lib/motor --config vitest.config.ts",
+    "check:motor": "tsc --noEmit -p src/lib/motor/tsconfig.json",
+    "lint:motor": "eslint src/lib/motor --config src/lib/motor/eslint.config.js"
   },
   "devDependencies": {
     "@electric-sql/pglite": "0.5.16",
