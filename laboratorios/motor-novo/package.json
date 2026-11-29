@@ -7,6 +7,17 @@
     "node": ">=24"
   },
   "scripts": {
-    "test": "node --test tests/*.test.mjs"
+    "test:journal": "tsx --test journal.test.ts",
+    "test:journal:stress": "tsx --test journal.stress.test.ts",
+    "check": "tsc --noEmit",
+    "lint": "eslint ."
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.0.0",
+    "@types/node": "^24.0.0",
+    "eslint": "^9.0.0",
+    "tsx": "^4.0.0",
+    "typescript": "^5.7.0",
+    "typescript-eslint": "^8.0.0"
   }
 }
