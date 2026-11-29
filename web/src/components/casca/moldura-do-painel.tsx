@@ -15,7 +15,7 @@ export async function MolduraDoPainel({ sessao, children }: { sessao: Sessao; ch
 
   const conexao = instancias
     ? resumoDeConexao(instancias.conectadas, instancias.total)
-    : { texto: 'Sem informação', conectado: false };
+    : { texto: 'Sem informação', textoCompacto: 'Sem info', descricao: 'Situação da conexão indisponível', conectado: false };
 
   return (
     <Casca

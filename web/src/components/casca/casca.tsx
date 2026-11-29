@@ -37,7 +37,7 @@ export interface PropsDaCasca {
   workspaces?: WorkspaceParaTroca[];
   marca?: { nome: string; subtitulo: string };
   modoSuporte?: ModoSuporteAtivo | null;
-  conexao: { texto: string; conectado: boolean };
+  conexao: { texto: string; textoCompacto: string; descricao: string; conectado: boolean };
   /** Como está a IA da empresa (para o botão "Pausar tudo"). `null` quando não deu para ler. */
   ia: ResumoDaIa | null;
   children: ReactNode;
@@ -179,10 +179,11 @@ export function Casca({
 
             <div
               className={conexao.conectado ? 'status-pill connected' : 'status-pill'}
-              title="Situação da conexão com o WhatsApp"
+              title={conexao.descricao}
             >
               <span className="status-dot" />
-              <span>{conexao.texto}</span>
+              <span className="status-pill-texto">{conexao.texto}</span>
+              <span className="status-pill-texto-compacto" aria-hidden="true">{conexao.textoCompacto}</span>
             </div>
           </div>
 

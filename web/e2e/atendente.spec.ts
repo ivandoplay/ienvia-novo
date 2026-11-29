@@ -173,11 +173,11 @@ test.describe('a IA em cada conversa da Inbox', () => {
 
     await faixaDaIa(page).getByRole('button', { name: 'Assumir' }).click();
     await expect(faixaDaIa(page)).toContainText('Esta conversa foi assumida por uma pessoa');
-    await expect(faixaDaIa(page)).toContainText('Ela só volta quando alguém devolver a conversa.');
+    await expect(faixaDaIa(page)).toContainText('Ela só volta quando alguém usar Retomar IA.');
     await expect(page.locator('.inbox-conversa-topo .estado')).toHaveText('Com você');
     await expect(faixaDaIa(page).getByRole('button', { name: 'Assumir' })).toHaveCount(0);
 
-    await faixaDaIa(page).getByRole('button', { name: 'Devolver para a IA' }).click();
+    await faixaDaIa(page).getByRole('button', { name: 'Retomar IA' }).click();
     await expect(faixaDaIa(page)).toContainText('A IA responde esta conversa');
     await expect(faixaDaIa(page).getByRole('button', { name: 'Assumir' })).toBeVisible();
   });
@@ -204,11 +204,11 @@ test.describe('a IA em cada conversa da Inbox', () => {
     const faixa = faixaDaIa(page);
     await expect(faixa).toContainText('A IA passou esta conversa para você');
     await expect(faixa.locator('dl')).toHaveText(/Quem é\s*cliente novo\s*O que pediu\s*quer fechar o pedido\s*Sugestão\s*confirmar o endereço/);
-    await expect(faixa).toContainText(/A IA volta a responder aqui às \d\d:\d\d, ou antes, se você devolver a conversa\./);
+    await expect(faixa).toContainText(/A IA volta a responder aqui (?:amanhã às |às )\d\d:\d\d, ou antes, se você usar Retomar IA\./);
     await expect(page.locator('.inbox-conversa-topo .estado')).toHaveText('Esperando você');
     await expect(faixa.getByRole('button', { name: 'Assumir' })).toHaveCount(0);
 
-    await faixa.getByRole('button', { name: 'Devolver para a IA' }).click();
+    await faixa.getByRole('button', { name: 'Retomar IA' }).click();
     await expect(faixaDaIa(page)).toContainText('A IA responde esta conversa');
     await expect(faixaDaIa(page).locator('dl')).toHaveCount(0);
   });
@@ -219,7 +219,7 @@ test.describe('a IA em cada conversa da Inbox', () => {
     await abrirConversa(page, CONVERSAS_DA_INBOX.ana);
     await expect(faixaDaIa(page)).toContainText('A IA não respondeu esta conversa e chamou você');
     await expect(faixaDaIa(page)).toContainText('O contato mandou um áudio. A IA só escuta áudio pelo Google Gemini');
-    await expect(faixaDaIa(page)).toContainText('A IA só volta a responder aqui quando você devolver a conversa.');
+    await expect(faixaDaIa(page)).toContainText('A IA só volta a responder aqui quando você usar Retomar IA.');
 
     await deixarIaNaConversa(request, CONVERSAS_DA_INBOX.bruno, 'falhou');
     await page.goto(`/inbox?c=${CONVERSAS_DA_INBOX.bruno}`);
@@ -235,9 +235,8 @@ test.describe('a IA em cada conversa da Inbox', () => {
     await page.getByLabel('Mensagem', { exact: true }).fill('Oi, Ana! Aqui é a dona da loja.');
     await page.getByRole('button', { name: 'Enviar', exact: true }).click();
     await expect(faixaDaIa(page)).toContainText('Uma pessoa respondeu, e a IA parou nesta conversa');
-    await expect(faixaDaIa(page)).toContainText(/Ela volta a responder aqui às \d\d:\d\d, ou antes, se você devolver a conversa\./);
-    await expect(faixaDaIa(page).getByRole('button', { name: 'Assumir' })).toBeVisible();
-    await expect(faixaDaIa(page).getByRole('button', { name: 'Devolver para a IA' })).toBeVisible();
+    await expect(faixaDaIa(page)).toContainText(/Ela volta a responder aqui (?:amanhã às |às )\d\d:\d\d, ou antes, se você usar Retomar IA\./);
+    await expect(faixaDaIa(page).getByRole('button', { name: 'Retomar IA' })).toBeVisible();
   });
 
   test('com a IA pausada na empresa, a conversa avisa que as mensagens ficam para a equipe', async ({ page, request }) => {

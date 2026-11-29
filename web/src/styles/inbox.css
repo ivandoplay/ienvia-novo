@@ -2867,17 +2867,26 @@ dl.inbox-ia-recado {
  .conversa-mobile-ativa .topbar .controle-da-ia .btn {font-size:10px;min-height:34px;padding:5px;gap:3px;}
  .conversa-mobile-ativa .topbar .controle-da-ia .icon-svg {width:14px;height:14px;}
  .inbox[data-aberta="sim"]>.inbox-titulo {display:block;position:relative;width:auto;height:auto;clip:auto;clip-path:none;white-space:normal;overflow:visible;margin:0;padding:0;flex-shrink:0;z-index:15;}
+
+.inbox[data-aberta="nao"]>.inbox-titulo {position:relative;}
  .inbox[data-aberta="sim"]>.inbox-titulo>div:first-child {display:none;}
  .inbox-crm-completo {display:block;}
  .inbox-crm-completo>summary {display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:34px;padding:7px 12px;list-style:none;cursor:pointer;border-bottom:1px solid var(--border);background:var(--bg-card);font-size:11px;color:var(--text-main);font-weight:600;}
  .inbox-crm-completo>summary span {font-size:10px;color:var(--text-secondary);font-weight:400;}
  .inbox-crm-completo>summary::-webkit-details-marker {display:none;}
  .inbox-crm-completo>.inbox-crm-topo {position:absolute;top:100%;left:8px;right:8px;padding:12px;display:flex;flex-direction:column;align-items:stretch;gap:12px;border:1px solid var(--border);border-radius:12px;background:var(--bg-elevated);box-shadow:var(--shadow-md);}
+  @media (max-width: 900px) {
+    .inbox:not([data-aberta="sim"]) .inbox-crm-completo>.inbox-crm-topo {
+      /* Abre logo abaixo da barra (top:100% do .inbox-titulo, agora posicionado), dentro da viewport. */
+      max-height: 60vh;
+      overflow: auto;
+    }
+  }
  .inbox-crm-completo:not([open])>.inbox-crm-topo {display:none;}
  .inbox-crm-completo .crm-abas {display:flex;width:100%;}
  .inbox-crm-completo .crm-aba {flex:1;justify-content:center;font-size:11px;}
  .inbox-crm-completo .inbox-crm-acoes {display:flex;flex-wrap:wrap;gap:8px;}
- .inbox-crm-completo .inbox-crm-acoes .btn {flex:1;justify-content:center;font-size:11px;}
+ .inbox-crm-completo .inbox-crm-acoes .btn {flex:1;justify-content:center;font-size:11px;min-height:44px;}
  .inbox-ia {padding:8px 10px;gap:7px;flex-wrap:nowrap;align-items:center;}
  .inbox-ia .inbox-ia-icone {width:17px;height:17px;flex-shrink:0;}
  .inbox-ia-titulo {font-size:11px;}

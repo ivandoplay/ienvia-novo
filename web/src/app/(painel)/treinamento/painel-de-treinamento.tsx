@@ -317,17 +317,20 @@ export function PainelDeTreinamento({ lista: listaInicial, base: baseInicial, fa
       </Cabecalho>
       {aba !== 'ia' ? <Avisos podeEditar={podeEditar} /> : null}
 
-      <details className="treino-gerenciar-bases" open={aba === 'ia' ? undefined : true}>
-      <summary hidden={aba !== 'ia'}>Base atual: <strong>{base.rotulo}</strong><span>Gerenciar bases</span></summary>
-      <section className="panel" aria-labelledby="treino-bases">
-        <h2 id="treino-bases" className="panel-title">
-          Bases de treinamento
-        </h2>
-        <p className="panel-desc">
-          Uma base é um treinamento completo. A maioria das contas usa uma só. Se você tem chips com papéis diferentes (vendas e
-          suporte, por exemplo), crie uma base para cada um. A base <strong>padrão</strong> vale para todo chip que não tem base própria.
-        </p>
-        <nav className="treino-bases" aria-label="Bases de treinamento">
+      <details className="treino-gerenciar-bases" open={aba === 'ia' ? undefined : false}>
+        <summary>Base atual: <strong>{base.rotulo}</strong></summary>
+        <section className="panel" aria-labelledby="treino-bases">
+          <h2 id="treino-bases" className="panel-title">
+            Bases de treinamento
+          </h2>
+          <details className="treino-como-funcionam">
+            <summary>Como funcionam as bases</summary>
+            <p className="panel-desc">
+              Uma base é um treinamento completo. A maioria das contas usa uma só. Se você tem chips com papéis diferentes (vendas e
+              suporte, por exemplo), crie uma base para cada um. A base <strong>padrão</strong> vale para todo chip que não tem base própria.
+            </p>
+          </details>
+          <nav className="treino-bases" aria-label="Bases de treinamento">
           {lista.bases.map((item) => {
             const conteudo = (
               <>

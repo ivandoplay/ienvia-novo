@@ -1,5 +1,4 @@
 'use client';
-import { ControleDeAtendimento } from './controle-de-atendimento';
 import { FaixaDaIaNaConversa } from './faixa-da-ia';
 import { ViewportDaConversa } from './viewport-da-conversa';
 import { TranscricaoDoAudio } from './transcricao-do-audio';
@@ -695,6 +694,10 @@ export function PainelDaInbox({
               aoAbrirEtiquetas={() => setModalCatalogos(true)}
               aoAtualizar={atualizarTela}
             />
+          ) : lista.conversas.length === 0 && !conversaId ? (
+            <section className="inbox-conversa inbox-conversa--vazia" aria-label="Conversa">
+              <ListaVazia filtros={filtros} temChip={temChipsAtivos} ehDono={ehDono} />
+            </section>
           ) : (
             <section className="inbox-conversa inbox-conversa--vazia" aria-label="Conversa">
               {conversaId ? (
@@ -1865,8 +1868,6 @@ function Conversa({
             </button>
             <MenuMais>
               <>
-                <ControleDeAtendimento faixa={conversa.ia} ocupado={ocupado} aoAgir={acao=>void agir(acao)}/>
-
                 <div className="inbox-mobile-info"><strong>{conversa.contato.nome}</strong><span>{conversa.contato.telefone}</span><span>Chip: {conversa.chip.apelido}</span><span>{etapa.texto} · {conversa.espera}</span></div>
                 <button type="button" className="btn btn-secondary btn-sm inbox-acao-extra inbox-so-mobile" onClick={()=>setContatoAberto(true)}>Dados do contato</button>
                 <button type="button" className="btn btn-secondary btn-sm inbox-acao-extra inbox-so-mobile" disabled={ocupado!==null} onClick={()=>void agir('fixar')}>{conversa.fixada?'Desafixar conversa':'Fixar conversa'}</button>
@@ -2006,7 +2007,7 @@ function Conversa({
           ) : null}
         </div>
 
-        {conversa.ia ? <FaixaDaIaNaConversa mostrarControle={false} faixa={conversa.ia} ocupado={ocupado} aoAgir={(acao) => void agir(acao)} /> : <div className="inbox-ia inbox-ia--humano" role="group" aria-label="Quem responde nesta conversa"><Icone nome="pessoa" className="inbox-ia-icone"/><div className="inbox-ia-texto"><p className="inbox-ia-titulo">{conversa.etapa==='resolved'||conversa.etapa==='archived'?'Conversa encerrada':'Atendimento humano'}</p><p className="inbox-ia-detalhe">{conversa.etapa==='resolved'||conversa.etapa==='archived'?'Reabra para retomar o atendimento.':conversa.iaNoChip===false?'A IA está desligada neste chip. Somente a equipe responde.':'Não há controle de IA disponível nesta conversa.'}</p></div><Link href="/instancias" className="btn btn-secondary btn-sm">Ver IA do chip</Link></div>}
+        {conversa.ia ? <FaixaDaIaNaConversa mostrarControle={true} faixa={conversa.ia} ocupado={ocupado} aoAgir={(acao) => void agir(acao)} /> : <div className="inbox-ia inbox-ia--humano" role="group" aria-label="Quem responde nesta conversa"><Icone nome="pessoa" className="inbox-ia-icone"/><div className="inbox-ia-texto"><p className="inbox-ia-titulo">{conversa.etapa==='resolved'||conversa.etapa==='archived'?'Conversa encerrada':'Atendimento humano'}</p><p className="inbox-ia-detalhe">{conversa.etapa==='resolved'||conversa.etapa==='archived'?'Reabra para retomar o atendimento.':conversa.iaNoChip===false?'A IA está desligada neste chip. Somente a equipe responde.':'Não há controle de IA disponível nesta conversa.'}</p></div><Link href="/instancias" className="btn btn-secondary btn-sm">Ver IA do chip</Link></div>}
 
         <div
           ref={rolagem}

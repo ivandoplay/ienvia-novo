@@ -159,6 +159,8 @@ export function PainelDoMotor({ motor: motorInicial, falhouAoCarregar, cofreConf
     mudar(arrumarOrdem({ provedor: rascunho.provedor, reserva: rascunho.reserva, segundaReserva: rascunho.segundaReserva, ...mudancas }));
   const reservasPossiveis = PROVEDORES.filter((provedor) => provedor !== rascunho.provedor);
   const segundasPossiveis = reservasPossiveis.filter((provedor) => provedor !== rascunho.reserva);
+  // Quem responde vem primeiro; a ordem acompanha a escolha de provedor principal.
+  const provedoresEmOrdem = [rascunho.provedor, ...PROVEDORES.filter((provedor) => provedor !== rascunho.provedor)];
 
   /** Depois de uma ação que devolve o Motor atualizado: fica com as chaves novas sem perder o que está sendo editado. */
   const receberMotor = (novo: MotorDeIa, manterRascunho: boolean) => {
@@ -271,8 +273,7 @@ export function PainelDoMotor({ motor: motorInicial, falhouAoCarregar, cofreConf
           cifrada: depois de cadastrada, ninguém consegue vê-la inteira de novo, nem aqui no painel.
         </p>
         <div className="motor-provedores">
-          <ConfiguracaoTranscricao podeEditar={podeEditar && cofreConfigurado} />
-          {PROVEDORES.map((provedor) => (
+          {provedoresEmOrdem.map((provedor) => (
             <CartaoDoProvedor
               key={provedor}
               provedor={provedor}
@@ -290,6 +291,8 @@ export function PainelDoMotor({ motor: motorInicial, falhouAoCarregar, cofreConf
               aoVerModelos={() => void verModelos(provedor)}
             />
           ))}
+          {/* A transcrição é auxiliar: fica depois de quem responde para não parecer o principal. */}
+          <ConfiguracaoTranscricao podeEditar={podeEditar && cofreConfigurado} />
         </div>
       </section>
 

@@ -235,3 +235,20 @@
     justify-content: center;
   }
 }
+
+/* Ajuste final do rodapé no celular: precisa vir depois do position:sticky acima para prevalecer. */
+@media (max-width: 900px) {
+  .motor-rodape,
+  .barra-de-salvar {
+    /* Encostado na navegação inferior (58px + área segura), sem faixa morta. */
+    position: fixed;
+    left: 8px;
+    right: 8px;
+    bottom: calc(58px + env(safe-area-inset-bottom, 0px));
+  }
+
+  /* Reserva o espaço do rodapé para o último card não ficar coberto. */
+  .motor {
+    padding-bottom: calc(58px + env(safe-area-inset-bottom, 0px) + 88px);
+  }
+}

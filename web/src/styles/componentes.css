@@ -204,10 +204,15 @@
   white-space: nowrap;
 }
 
-.status-pill > span:last-child {
+.status-pill-texto,
+.status-pill-texto-compacto {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.status-pill-texto-compacto {
+  display: none;
 }
 
 .status-dot {
@@ -452,11 +457,25 @@
   .panel {
     padding: 13px;
   }
+
+  .status-pill {
+    max-width: 140px;
+  }
 }
 
 @media (max-width: 360px) {
   .status-pill {
-    max-width: 98px;
+    max-width: 120px;
+    padding: 0 6px;
+    gap: 4px;
+    font-size: 11px;
+  }
+  /* Texto curto ("1/2") com descrição completa em title: nunca corta no topo. */
+  .status-pill .status-pill-texto {
+    display: none;
+  }
+  .status-pill .status-pill-texto-compacto {
+    display: inline;
   }
 }
 

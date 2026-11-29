@@ -478,4 +478,34 @@ a.treino-base:hover {
   .treino .treino-chat-proposta-acoes > .btn { flex: 1 1 100%; }
   .treino-gerenciar-bases > summary { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
   .treino-gerenciar-bases > summary span { float: none; margin-left: auto; }
+
+  .treino-como-funcionam summary { font-weight: 600; color: var(--text-main); cursor: pointer; padding: 8px 0; }
+  .treino-como-funcionam[open] summary { margin-bottom: 8px; }
+  .treino-como-funcionam .panel-desc { font-size: 12.5px; line-height: 1.5; }
+
+  /* Cartões de base compactos no mobile */
+  .treino-bases { gap: 6px; }
+  .treino-base { padding: 6px 10px; font-size: 12.5px; }
+  .treino-base small { font-size: 10.5px; }
+  .treino-base-padrao { padding: 1px 6px; font-size: 10px; }
+
+  /* Alvos de toque >= 44px para selects de troca de base */
+  .treino-chips select.campo { min-height: 44px; font-size: 16px; }
+}
+
+/* No celular a barra de salvar encosta na navegação inferior; o padding abaixo impede
+   que ela cubra o último campo. Vem depois da regra estática acima para prevalecer. */
+@media (max-width: 900px) {
+  .treino .barra-de-salvar {
+    position: fixed;
+    left: 8px;
+    right: 8px;
+    bottom: calc(58px + env(safe-area-inset-bottom, 0px));
+    z-index: 5;
+    box-shadow: var(--shadow-sm);
+  }
+
+  .treino {
+    padding-bottom: calc(58px + env(safe-area-inset-bottom, 0px) + 88px);
+  }
 }
