@@ -8,6 +8,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
 import { formatarDuracaoAudio } from '@ienvia/shared/recursos';
+import { obterAccessTokenDoSupabase } from '@/lib/supabase/token';
 import { Dialogo } from '@/components/ui/dialogo';
 import { Icone } from '@/components/ui/icone';
 import type { RecursosParaInbox } from '@/lib/dados/recursos';
@@ -98,6 +99,8 @@ interface Props {
   canalRealtime?: string | null;
   /** Chave pública do Supabase para assinar o Realtime sem ler nenhum cookie de sessão. */
   supabasePublico?: { url: string; chavePublica: string } | null;
+  /** Access token JWT da sessão, para autenticar o WebSocket do Realtime em canal privado. */
+  accessTokenSupabase?: string | null;
   aba?: AbaDoCrm;
   filtros: FiltrosDaInbox;
   lista: ListaDaInbox;
@@ -285,6 +288,7 @@ function useNovidades(
   versao: string | null,
   canalRealtime: string | null = null,
   supabasePublico: { url: string; chavePublica: string } | null = null,
+  accessTokenSupabase: string | null = null,
 ): void {
   const router = useRouter();
   const versaoNaTela = useRef(versao);
@@ -292,6 +296,7 @@ function useNovidades(
   const recargaPedidaEm = useRef(0);
   const supabaseUrl = supabasePublico?.url ?? null;
   const supabaseChave = supabasePublico?.chavePublica ?? null;
+  const accessToken = accessTokenSupabase ?? null;
 
   useEffect(() => {
     // Chegaram dados novos: a recarga pedida (se havia) foi atendida.
@@ -404,14 +409,22 @@ function useNovidades(
     window.addEventListener('focus', aoVoltar);
 
     let clienteRealtime: ReturnType<typeof createClient> | null = null;
-    if (canalRealtime && supabaseUrl && supabaseChave) {
+    if (canalRealtime && supabaseUrl && supabaseChave && accessToken) {
       clienteRealtime = createClient(supabaseUrl, supabaseChave, {
         auth: {
           persistSession: false,
           autoRefreshToken: false,
           detectSessionInUrl: false,
         },
+        realtime: {
+          headers: {
+            Authorization: `Bearer ${accessToken}`,
+          },
+        },
       });
+      // O JWT da sessão é enviado via header Authorization ao Realtime para autenticar
+      // a inscrição no canal privado inbox:<secret>. Sem isso o Supabase fecha o canal
+      // logo depois do SUBSCRIBED (tempo real travado em todas as telas).
       clienteRealtime
         .channel(canalRealtime)
         .on('broadcast', { event: 'changed' }, () => {
@@ -452,7 +465,7 @@ function useNovidades(
       window.removeEventListener('focus', aoVoltar);
       if (clienteRealtime) void clienteRealtime.removeAllChannels();
     };
-  }, [workspaceId, canalRealtime, supabaseUrl, supabaseChave, router]);
+  }, [workspaceId, canalRealtime, supabaseUrl, supabaseChave, accessToken, router]);
 }
 
 export function PainelDaInbox({
@@ -478,6 +491,7 @@ export function PainelDaInbox({
   limiteDeMensagens,
   ehDono,
   evolutionConfigurada,
+  accessTokenSupabase = null,
 }: Props) {
   const router = useRouter();
   const [pendentes, setPendentes] = useState<Pendente[]>([]);

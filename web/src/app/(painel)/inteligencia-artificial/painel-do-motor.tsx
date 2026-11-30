@@ -613,6 +613,8 @@ export function PainelDoMotor({ motor: motorInicial, falhouAoCarregar, cofreConf
                 <span className={`motor-recado motor-recado--${recado.tipo}`}>{recado.texto}</span>
               ) : mudou ? (
                 <span className="motor-recado motor-recado--atencao">Há alterações que ainda não foram salvas.</span>
+              ) : !situacao.pronta && situacao.faltas.length > 0 ? (
+                <span className="motor-recado motor-recado--atencao">Não vai salvar enquanto não cadastrar: {situacao.faltas.join(' ')}</span>
               ) : null}
             </div>
             <div className="motor-rodape-acoes">

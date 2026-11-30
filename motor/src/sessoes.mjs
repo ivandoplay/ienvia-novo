@@ -271,6 +271,7 @@ export class SupervisorDeSessoes {
     this.sessoes.set(instanceId, registro);
 
     sock.ev.on('creds.update', () => {
+      if (this.sessoes.get(instanceId)?.sock !== sock) return;
       // Uma falha de disco não pode virar rejeição não tratada e derrubar o processo.
       Promise.resolve(saveCreds()).catch((err) => this.onLog(`[motor] Credenciais não salvas: ${err.message}`));
     });
@@ -389,12 +390,14 @@ export class SupervisorDeSessoes {
     });
 
     const guardarMapeamentos=async(contatos=[])=>{
+      if (this.sessoes.get(instanceId)?.sock !== sock) return;
       const pares=[];for(const c of contatos){const lid=c.lid||(c.id?.endsWith('@lid')?c.id:null);const pn=normalizarJidParaContato(c.phoneNumber)||normalizarJidParaContato(c.id);if(lid&&pn)pares.push({lid,pn});}
       if(pares.length)try{await sock.signalRepository?.lidMapping?.storeLIDPNMappings(pares);}catch{this.onLog('[motor] Mapeamento de contato pendente.');}
     };
     sock.ev.on('contacts.upsert',guardarMapeamentos);
     sock.ev.on('contacts.update',guardarMapeamentos);
     sock.ev.on('messaging-history.set', ({ messages, contacts, chats, isLatest }) => {
+      if (this.sessoes.get(instanceId)?.sock !== sock) return;
       if (isLatest === true) this.sincronizacoes.set(instanceId, Date.now());
       void guardarMapeamentos(contacts||[]);
       this.historicoRecebido += (messages || []).filter(m=>!ignorarConversa({msg:JSON.stringify(m)})).length;
@@ -614,12 +617,22 @@ export class SupervisorDeSessoes {
     const ehComandoDeEnvio = ['send_text','send_media'].includes(cmd.command_type);
     if (ehComandoDeEnvio) this.enviosAtivos++;
     let envioIniciado = false;
-    const concluir = (outcome, extra = {}) =>
-      this.chamarApi('/api/motor/comandos', {
-        command_id: cmd.id,
-        outcome,
-        ...extra,
-      });
+    let conclusaoTentada = false;
+    const concluir = async (outcome, extra = {}) => {
+      if (conclusaoTentada) return false;
+      conclusaoTentada = true;
+      try {
+        await this.chamarApi('/api/motor/comandos', {
+          command_id: cmd.id,
+          outcome,
+          ...extra,
+        });
+        return true;
+      } catch (err) {
+        this.onLog(`[motor] Falha ao confirmar comando ${cmd?.id}: ${err.message}`);
+        return false;
+      }
+    };
 
     try {
       if (['connect_qr','connect_code'].includes(cmd.command_type)) {

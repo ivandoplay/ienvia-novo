@@ -843,7 +843,7 @@ export async function carregarDiretorioDeContatos(
     p_workspace_id: workspaceId,
     p_search: busca,
     p_phones: busca ? variacoesDeTelefone(busca) : [],
-    p_status: opcoes.estado ?? 'all',
+    p_filter: opcoes.estado ?? 'all',
     p_limit: opcoes.limite ?? 100,
     p_offset: opcoes.deslocamento ?? 0,
     p_tag_id: opcoes.etiquetaId ?? null,

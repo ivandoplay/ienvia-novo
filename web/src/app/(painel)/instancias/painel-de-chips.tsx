@@ -486,6 +486,7 @@ function CartaoDoChip({
   const idNumero = useId();
   const [numero, setNumero] = useState('');
   const [iaPedida, setIaPedida] = useState<boolean | null>(null);
+  const [recadoIa, setRecadoIa] = useState<{ tipo: 'ok' | 'erro'; texto: string } | null>(null);
   const estado = descreverEstado(chip.estado);
   const conectado = chip.estado === 'connected';
   const naNuvem = chip.motor === 'evolution';
@@ -557,13 +558,20 @@ function CartaoDoChip({
               desativado={trabalhando}
               aoMudar={(ligar) => {
                 setIaPedida(ligar);
+                setRecadoIa({ tipo: 'ok', texto: `IA ${ligar ? 'ligada' : 'desligada'} neste chip.` });
                 aoMudarIa(ligar);
+                setTimeout(() => setIaPedida(null), 0);
               }}
             />
             {!chip.iaLigada && ia?.falta && (
               <Link href={ia.falta === 'chave' ? '/inteligencia-artificial' : '/treinamento'} className="btn btn-secondary btn-sm chip-ia-atalho">
                 {ia.falta === 'chave' ? 'Abrir o Motor de IA' : 'Abrir o Treinamento'}
               </Link>
+            )}
+            {recadoIa && (
+              <p className={`aviso aviso--${recadoIa.tipo === 'ok' ? 'ok' : 'erro'}`} role={recadoIa.tipo === 'ok' ? 'status' : 'alert'}>
+                {recadoIa.texto}
+              </p>
             )}
           </>
         ) : (

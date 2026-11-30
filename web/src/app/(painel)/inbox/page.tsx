@@ -12,6 +12,7 @@ import {
 } from '@/lib/dados/inbox';
 import { carregarRecursosDaInbox } from '@/lib/dados/recursos';
 import { lerConfigEvolution, lerConfigSupabase } from '@/lib/env';
+import { obterAccessTokenDoSupabase } from '@/lib/supabase/token';
 import {
   lerAbaDoCrm,
   lerBusca,
@@ -47,7 +48,7 @@ export default async function PaginaDaInbox({ searchParams }: { searchParams: Pr
   const parametros = await searchParams;
   const chip = primeiro(parametros.chip);
   const conversa = primeiro(parametros.c);
-  const conversaId = ehIdentificador(conversa) ? conversa : null;
+  const conversaId = typeof conversa === 'string' && conversa.length > 0 ? conversa : null;
   const abaSolicitada = lerAbaDoCrm(primeiro(parametros.aba));
   // Abrir ?c= diretamente mostra sempre a conversa.
   const aba = conversaId ? 'conversas' : abaSolicitada;
@@ -64,7 +65,11 @@ export default async function PaginaDaInbox({ searchParams }: { searchParams: Pr
   const limiteDeMensagens = lerLimiteDeMensagens(primeiro(parametros.m));
 
   const agora = new Date();
-  const [versao, canalRealtime] = await Promise.all([lerVersaoDaInbox(workspace.id), lerCanalDaInbox(workspace.id)]);
+  const [versao, canalRealtime, accessToken] = await Promise.all([
+    lerVersaoDaInbox(workspace.id),
+    lerCanalDaInbox(workspace.id),
+    obterAccessTokenDoSupabase(),
+  ]);
 
   const [chips, catalogos, recursos, lista, aberta, contatosDir, kanban, automacoes] = await Promise.all([
     listarChipsDaInbox(workspace.id),
@@ -89,6 +94,7 @@ export default async function PaginaDaInbox({ searchParams }: { searchParams: Pr
       versao={versao}
       canalRealtime={canalRealtime}
       supabasePublico={lerConfigSupabase()}
+      accessTokenSupabase={accessToken ?? undefined}
       aba={aba}
       filtros={filtros}
       lista={lista}

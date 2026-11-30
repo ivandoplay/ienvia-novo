@@ -215,6 +215,17 @@ export function PainelDeConexoes({ dados, podeEditar }: Props) {
         </div>
       </div>
 
+      {chipsConectados < dados.chipsLocais.length && (
+        <section className="panel motor-card" aria-labelledby="titulo-reconexao">
+          <h2 id="titulo-reconexao" className="panel-title">Reconectar chips offline</h2>
+          <p className="panel-desc">
+            {dados.chipsLocais.length - chipsConectados} de {dados.chipsLocais.length} chip(s) estão offline. Para reconectar,
+            vá em <Link href="/instancias">Instâncias</Link>, abra o chip e clique em <strong>Gerar QR Code</strong> ou
+            <strong>Gerar código</strong> (sem câmera). Depois leia o QR no WhatsApp do celular ou digite o código de 8 dígitos.
+          </p>
+        </section>
+      )}
+
       <div className="conf-grade">
         <section className="panel motor-card" aria-labelledby="titulo-versao-motor">
           <div className="motor-card-topo">
