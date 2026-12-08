@@ -1,5 +1,7 @@
 # Organização do projeto e do workspace
 
+> **Atualização da organização privada:** a entrada atual é `/home/user/COMECE-AQUI.md`, com regras em `/home/user/AGENTS.md` e estado em `/home/user/gestao/ESTADO-ATUAL.md`. Registros específicos de contas pertencem a `operacao/registros/<workspace-id>/`, ferramentas novas do operador a `ferramentas/manutencao/`, e o código do produto permanece neste repositório. `operacao/mapadafarda` é alias legado, não local de desenvolvimento. O mapa histórico abaixo pode mencionar aliases não preservados em snapshots; confira sua existência antes de usar.
+
 ## Workspace (privado)
 
 ```text
