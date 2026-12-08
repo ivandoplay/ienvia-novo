@@ -55,4 +55,3 @@ test('ver uma vez dentro de mensagem efêmera é descartado sem ir para a fila',
   assert.equal(extrairConteudoMensagemBaileys(msg), null);
   assert.equal(ignorarConversa({ msg: JSON.stringify(msg) }), true);
 });
-

@@ -291,10 +291,10 @@ export class Motor extends EventEmitter {
     if (!existing) return null;
 
     const version = (existing.meta?.version as number ?? 0) + 1;
-    const atualizada = { 
-      ...existing, 
-      ...dados, 
-      meta: { ...existing.meta, ...(dados.meta ?? {}), version } 
+    const atualizada = {
+      ...existing,
+      ...dados,
+      meta: { ...existing.meta, ...(dados.meta ?? {}), version }
     };
 
     // Journal payload needs version at top level for idempotency key generation
