@@ -203,7 +203,9 @@ export function PainelDeSeguranca({ dados, secaoInicial }: Props) {
       }
       const res = await testarAlertaDeSeguranca();
       if (!res.ok) setAviso({ tipo: 'erro', texto: res.erro });
-      else setAviso({ tipo: 'ok', texto: 'Alerta de teste enviado para o WhatsApp configurado.' });
+      else setAviso({ tipo: 'ok', texto: res.situacao === 'enfileirado'
+        ? 'Alerta de teste enfileirado no motor local. O recebimento ainda não está confirmado.'
+        : 'Alerta de teste enviado para o WhatsApp configurado.' });
     });
   }
 

@@ -2,6 +2,16 @@
 
 > Leia este documento antes de executar qualquer comando com efeitos externos. O objetivo é continuar sem depender do chat, não repetir operações passadas.
 
+## Atualização prioritária
+
+O estado de implementação e a autorização mais recentes estão no início de
+[CONTINUIDADE.md](CONTINUIDADE.md) e em [ENGENHARIA.md](ENGENHARIA.md).
+As seções abaixo preservam a passagem histórica: o laboratório já possui journal e
+há protótipo TS separado em `src/lib/motor/`; não são o runtime `motor/`.
+As branches foram integradas anteriormente em `ba98ab4`; a manutenção atual permanece
+local. Auto-deploy foi desabilitado anteriormente; não reativar por inferência.
+Não repetir contagens antigas como resultado atual. Não retomar operações reais.
+
 ## 1. Missão e decisão vigente
 
 O produto é um atendimento/CRM WhatsApp multiempresa, com Inbox, mídias, campanhas, biblioteca de áudios e IA com transferência para atendimento humano.

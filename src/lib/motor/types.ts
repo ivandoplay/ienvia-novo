@@ -80,6 +80,7 @@ export interface Conversa {
 }
 
 export interface Mensagem {
+  messageId?: string;
   id: string;
   conversaId: string;
   direcao: 'entrada' | 'saida';

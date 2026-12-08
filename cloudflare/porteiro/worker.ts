@@ -25,7 +25,7 @@ export interface AmbienteDoPorteiro {
 
 const CORPO_MAXIMO = 4_000_000;
 const TIMEOUT_PADRAO_MS = 12_000;
-const EVENTOS_ACEITOS = new Set(['CONNECTION_UPDATE', 'MESSAGES_UPSERT', 'MESSAGES_UPDATE', 'SEND_MESSAGE']);
+const EVENTOS_ACEITOS = new Set(['CONNECTION_UPDATE', 'MESSAGES_UPSERT', 'MESSAGES_SET', 'MESSAGES_UPDATE', 'SEND_MESSAGE']);
 
 const responder = (status: number, corpo: Record<string, unknown>, extra: Record<string, string> = {}) =>
   new Response(JSON.stringify(corpo), {
@@ -82,7 +82,7 @@ function eventoAceito(corpo: unknown): boolean {
     .toUpperCase()
     .replace(/[.-]/g, '_');
   if (typeof obj.data !== 'object' || obj.data === null) return false;
-  if (Array.isArray(obj.data) && evento !== 'MESSAGES_UPDATE') return false;
+  if (Array.isArray(obj.data) && evento !== 'MESSAGES_UPDATE' && evento !== 'MESSAGES_SET') return false;
   return EVENTOS_ACEITOS.has(evento);
 }
 
@@ -119,9 +119,29 @@ export async function atenderNoPorteiro(
     return responder(401, { ok: false, erro: 'não autorizado' });
   }
 
-  const bruto = await pedido.text();
-  if (bruto.length > CORPO_MAXIMO) {
-    return responder(413, { ok: false, erro: 'aviso grande demais' });
+  // Conta bytes durante a leitura; Content-Length não é confiável e pode faltar.
+  const leitor = pedido.body?.getReader();
+  const decoder = new TextDecoder();
+  let bruto = '';
+  let total = 0;
+  try {
+    if (leitor) {
+      while (true) {
+        const { done, value } = await leitor.read();
+        if (done) break;
+        total += value.byteLength;
+        if (total > CORPO_MAXIMO) {
+          await leitor.cancel();
+          return responder(413, { ok: false, erro: 'aviso grande demais' });
+        }
+        bruto += decoder.decode(value, { stream: true });
+      }
+      bruto += decoder.decode();
+    }
+  } catch {
+    return responder(400, { ok: false, erro: 'aviso ilegível' });
+  } finally {
+    leitor?.releaseLock();
   }
 
   let parsed: unknown;

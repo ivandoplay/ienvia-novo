@@ -66,6 +66,10 @@ export interface JournalOptions {
   directory: string;
   maxBytes?: number;
   maxAgeMs?: number;
+  /** Projeções sem checkpoint precisam de todos os segmentos para replay. */
+  preserveSegments?: boolean;
+  /** Limite total rígido: recusa novos eventos em vez de apagar estado. */
+  maxTotalBytes?: number;
   sync?: boolean;
   faults?: JournalFaults;
 }
@@ -232,8 +236,12 @@ function scanSegmentSync(directory: string, file: string): SegmentInfo {
 function reconcileSync(directory: string, manifest: Manifest): Manifest {
   const prefix = generationFileName(manifest.generation);
   const files = readdirSync(directory).filter((name) => name.startsWith(prefix) && name.endsWith('.log'));
+  // A ordem persistida desempata segmentos criados no mesmo milissegundo.
+  // O nome contém sal aleatório e não representa ordem de captura.
+  const ordem = new Map(manifest.segments.map((segment, index) => [segment.file, index]));
+  files.sort((a, b) => (ordem.get(a) ?? Infinity) - (ordem.get(b) ?? Infinity));
   const segments = files.map((file) => scanSegmentSync(directory, file));
-  segments.sort((a, b) => a.firstTimestamp - b.firstTimestamp || a.file.localeCompare(b.file));
+  segments.sort((a, b) => a.firstTimestamp - b.firstTimestamp);
   return {
     version: JOURNAL_VERSION,
     generation: manifest.generation,
@@ -285,6 +293,8 @@ export class DurableJournal<Payload = unknown> {
   private readonly directory: string;
   private readonly maxBytes: number;
   private readonly maxAgeMs: number;
+  private readonly preserveSegments: boolean;
+  private readonly maxTotalBytes: number;
   private readonly syncEnabled: boolean;
   private readonly faults: JournalFaults | undefined;
   private manifest: Manifest;
@@ -297,6 +307,8 @@ export class DurableJournal<Payload = unknown> {
     this.directory = options.directory;
     this.maxBytes = options.maxBytes ?? DEFAULT_MAX_BYTES;
     this.maxAgeMs = options.maxAgeMs ?? DEFAULT_MAX_AGE_MS;
+    this.preserveSegments = options.preserveSegments ?? false;
+    this.maxTotalBytes = options.maxTotalBytes ?? Infinity;
     this.syncEnabled = options.sync ?? true;
     this.faults = options.faults;
 
@@ -319,7 +331,7 @@ export class DurableJournal<Payload = unknown> {
   ): AsyncGenerator<JournalEntry<Payload>, void, void> {
     await this.chain;
     const segments = [...this.manifest.segments].sort(
-      (a, b) => a.firstTimestamp - b.firstTimestamp || a.file.localeCompare(b.file),
+      (a, b) => a.firstTimestamp - b.firstTimestamp,
     );
     for (const segment of segments) {
       const path = join(this.directory, segment.file);
@@ -396,6 +408,9 @@ export class DurableJournal<Payload = unknown> {
     };
     const line = serializeEntry(entry);
     const bytes = Buffer.byteLength(line, 'utf8');
+    if (this.manifest.totalBytes + bytes > this.maxTotalBytes) {
+      throw new Error('Journal atingiu o limite total; exporte/preserve o estado antes de continuar. Nenhum segmento foi apagado.');
+    }
 
     if (!this.active) {
       await this.startSegment(timestamp);
@@ -458,7 +473,7 @@ export class DurableJournal<Payload = unknown> {
   }
 
   private async flushManifest(): Promise<void> {
-    this.manifest.segments.sort((a, b) => a.firstTimestamp - b.firstTimestamp || a.file.localeCompare(b.file));
+    this.manifest.segments.sort((a, b) => a.firstTimestamp - b.firstTimestamp);
     this.manifest.totalBytes = this.manifest.segments.reduce((sum, s) => sum + s.bytes, 0);
     this.manifest.totalEntries = this.manifest.segments.reduce((sum, s) => sum + s.entries, 0);
 
@@ -490,6 +505,7 @@ export class DurableJournal<Payload = unknown> {
   }
 
   private async trimInternal(): Promise<number> {
+    if (this.preserveSegments) return 0;
     const now = Date.now();
     let removedBytes = 0;
     const activeFile = this.active?.file ?? null;
@@ -510,12 +526,12 @@ export class DurableJournal<Payload = unknown> {
     while (this.manifest.totalBytes > this.maxBytes && this.manifest.segments.length > 1) {
       const candidate = [...this.manifest.segments]
         .filter((s) => s.file !== activeFile)
-        .sort((a, b) => a.firstTimestamp - b.firstTimestamp || a.file.localeCompare(b.file))[0];
+        .sort((a, b) => a.firstTimestamp - b.firstTimestamp)[0];
       if (!candidate) break;
       removedBytes += await this.removeSegment(candidate);
     }
 
-    this.manifest.segments.sort((a, b) => a.firstTimestamp - b.firstTimestamp || a.file.localeCompare(b.file));
+    this.manifest.segments.sort((a, b) => a.firstTimestamp - b.firstTimestamp);
     this.manifest.totalBytes = this.manifest.segments.reduce((sum, s) => sum + s.bytes, 0);
     this.manifest.totalEntries = this.manifest.segments.reduce((sum, s) => sum + s.entries, 0);
     await this.flushManifest();

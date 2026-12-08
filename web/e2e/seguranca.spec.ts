@@ -34,7 +34,8 @@ test.describe('Segurança & Proteção', () => {
     await page.getByLabel('WhatsApp do responsável (DDD + número)').fill('5586999112233');
     await page.getByLabel(/Chip desconectado/).check();
     await page.getByRole('button', { name: 'Enviar alerta de teste' }).click();
-    await expect(page.getByText('Alerta de teste enviado para o WhatsApp configurado.')).toBeVisible();
+    await expect(page.getByText('Alerta de teste enfileirado no motor local. O recebimento ainda não está confirmado.')).toBeVisible();
+    await expect(page.getByText('Alerta de teste enviado para o WhatsApp configurado.')).toHaveCount(0);
 
     const resAlertas = await request.get(`${SUPABASE}/controle/alertas-admin`);
     const alertas = (await resAlertas.json()) as Array<{ p_kind: string; p_body_text: string }>;

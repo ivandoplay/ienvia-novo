@@ -1,3 +1,5 @@
+> Guia técnico corrente: [ENGENHARIA.md](ENGENHARIA.md); estado e bloqueios: [CONTINUIDADE.md](CONTINUIDADE.md).
+
 # Ienvia — mapa para quem vai mexer (pessoa ou IA)
 
 **Assumindo o projeto em outra sessão? Leia [PASSAGEM-PARA-OUTRA-IA.md](PASSAGEM-PARA-OUTRA-IA.md) e use [PROMPT-DE-RETOMADA.md](PROMPT-DE-RETOMADA.md).**

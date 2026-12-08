@@ -35,6 +35,10 @@
     "@/lib/env": "../../../web/src/lib/env.ts",
     "@/lib/tempo": "../../../web/src/lib/tempo.ts",
     "@/lib/evolution/historico": "../../../web/src/lib/evolution/historico.ts",
-    "@/lib/ia/transcricao": "../../../web/src/lib/ia/transcricao.ts"
+    "@/lib/ia/transcricao": "../../../web/src/lib/ia/transcricao.ts",
+    "@/lib/ia/estudio/tipos": "../../../web/src/lib/ia/estudio/tipos.ts",
+    "@/lib/ia/estudio/limites": "../../../web/src/lib/ia/estudio/limites.ts",
+    "@/lib/ia/estudio/zip": "../../../web/src/lib/ia/estudio/zip.ts",
+    "@/lib/http/corpo": "../../../web/src/lib/http/corpo.ts"
   }
 }

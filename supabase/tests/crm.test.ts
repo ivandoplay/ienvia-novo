@@ -375,3 +375,31 @@ describe('CRM completo — Ignorar IA, Agendamentos, Lote e Exclusão auditada',
     });
   });
 });
+
+describe('contrato incremental do diretório: assinatura antiga, etiqueta e isolamento', () => {
+  test('assinaturas de seis e sete argumentos retornam o mesmo conjunto sem etiqueta', async () => {
+    await banco.comoUsuario(DONA_A, async () => {
+      const antigo = await chamar(`select public.read_my_contacts_directory($1) as r`, [LOJA_A]);
+      const novo = await chamar(`select public.read_my_contacts_directory($1,null,'{}','all',60,0,null) as r`, [LOJA_A]);
+      expect(novo).toEqual(antigo);
+    });
+  });
+
+  test('filtro manual é aceito e etiqueta não atravessa workspace', async () => {
+    await emTransacao(async () => {
+      await banco.db.query('update public.contacts set channel = $1 where id = $2', ['manual', CONTATO_A]);
+      const tag = await comoUsuario(DONA_A, () => chamar<{ id: string }>(
+        `select public.save_my_crm_tag($1,null,'Fixture etiqueta','#f59e0b') as r`, [LOJA_A]));
+      await comoUsuario(DONA_A, () => chamar(`select public.toggle_my_contact_tag($1,$2,$3,true) as r`, [LOJA_A, CONTATO_A, tag.id]));
+      const ler = (workspace: string, etiqueta: string) => chamar<{ total: number; contacts: Array<{ id: string }> }>(
+        `select public.read_my_contacts_directory($1,null,'{}','manual',60,0,$2) as r`, [workspace, etiqueta]);
+      const resposta = await comoUsuario(DONA_A, () => ler(LOJA_A, tag.id));
+      expect(resposta.total).toBe(1);
+      expect(resposta.contacts.map(c => c.id)).toEqual([CONTATO_A]);
+      expect((await comoUsuario(DONO_B, () => ler(LOJA_B, tag.id))).total).toBe(0);
+      await comoUsuario(DONO_B, async () => {
+        expect(await banco.esperarErro(() => ler(LOJA_A, tag.id))).toMatch(/Workspace membership required/);
+      });
+    });
+  });
+});

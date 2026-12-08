@@ -643,8 +643,7 @@ create or replace function public.read_my_contacts_directory(
   p_phones text[] default '{}',
   p_filter text default 'all',
   p_limit integer default 60,
-  p_offset integer default 0,
-  p_tag_id uuid default null
+  p_offset integer default 0
 )
 returns jsonb
 language plpgsql
@@ -683,11 +682,7 @@ begin
     and (v_filter = 'all'
          or (v_filter = 'named' and btrim(ct.display_name) <> '')
          or (v_filter = 'ignored' and ct.ai_ignored)
-         or (v_filter = 'blocked' and ct.is_blocked)
-         or (v_filter = 'manual' and ct.channel = 'manual'))
-    and (p_tag_id is null or exists (
-      select 1 from public.contact_tags ctg
-      where ctg.workspace_id = ct.workspace_id and ctg.contact_id = ct.id and ctg.tag_id = p_tag_id))
+         or (v_filter = 'blocked' and ct.is_blocked))
     and (v_pattern is null
          or ct.display_name ilike v_pattern escape '!'
          or ct.company ilike v_pattern escape '!'
@@ -726,11 +721,7 @@ begin
       and (v_filter = 'all'
            or (v_filter = 'named' and btrim(ct.display_name) <> '')
            or (v_filter = 'ignored' and ct.ai_ignored)
-           or (v_filter = 'blocked' and ct.is_blocked)
-           or (v_filter = 'manual' and ct.channel = 'manual'))
-      and (p_tag_id is null or exists (
-        select 1 from public.contact_tags ctg
-        where ctg.workspace_id = ct.workspace_id and ctg.contact_id = ct.id and ctg.tag_id = p_tag_id))
+           or (v_filter = 'blocked' and ct.is_blocked))
       and (v_pattern is null
            or ct.display_name ilike v_pattern escape '!'
            or ct.company ilike v_pattern escape '!'
@@ -1967,7 +1958,7 @@ $$;
 
 revoke all on function public.read_my_crm_inbox(uuid,text,uuid,text,text[],integer,uuid,text,text) from public, anon;
 revoke all on function public.read_my_crm_catalogs(uuid) from public, anon;
-revoke all on function public.read_my_contacts_directory(uuid,text,text[],text,integer,integer,uuid) from public, anon;
+revoke all on function public.read_my_contacts_directory(uuid,text,text[],text,integer,integer) from public, anon;
 revoke all on function public.read_my_kanban(uuid,uuid,text,text[],uuid,text) from public, anon;
 revoke all on function public.global_search_my_workspace(uuid,text,text[]) from public, anon;
 revoke all on function public.save_my_contact(uuid,uuid,jsonb) from public, anon;
@@ -1987,7 +1978,7 @@ revoke all on function public.delete_my_contact_and_conversation(uuid,uuid) from
 
 grant execute on function public.read_my_crm_inbox(uuid,text,uuid,text,text[],integer,uuid,text,text) to authenticated;
 grant execute on function public.read_my_crm_catalogs(uuid) to authenticated;
-grant execute on function public.read_my_contacts_directory(uuid,text,text[],text,integer,integer,uuid) to authenticated;
+grant execute on function public.read_my_contacts_directory(uuid,text,text[],text,integer,integer) to authenticated;
 grant execute on function public.read_my_kanban(uuid,uuid,text,text[],uuid,text) to authenticated;
 grant execute on function public.global_search_my_workspace(uuid,text,text[]) to authenticated;
 grant execute on function public.save_my_contact(uuid,uuid,jsonb) to authenticated;

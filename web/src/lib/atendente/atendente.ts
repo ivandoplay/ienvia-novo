@@ -515,7 +515,7 @@ async function responder(ambiente: Ambiente, workspaceId: string, pacote: Json):
       const dados = arquivo.situacao === 'stored' && arquivo.caminho ? await baixarArquivo(ambiente.supabase, arquivo.caminho) : null;
       if (!dados) return falhar(vez, 'audio_unavailable', 'Não foi possível baixar o áudio para transcrição.', contextoAlerta);
       try {
-        const resultado = await transcreverDaEmpresa(workspaceId, dados, arquivo.conteudo || 'audio/ogg');
+        const resultado = await transcreverDaEmpresa(workspaceId, dados, arquivo.conteudo || 'audio/ogg', { tempoLimiteMs: ambiente.prazo - agora() - RESERVA_PARA_ENVIAR });
         transcricaoRecebida = resultado.texto;
         entregue = escolhido.mensagemId;
         audioTranscrito = true;

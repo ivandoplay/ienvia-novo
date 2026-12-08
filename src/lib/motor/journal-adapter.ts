@@ -57,6 +57,8 @@ export class MotorJournal {
       directory: this.options.directory,
       maxBytes: this.options.maxFileSize,
       maxAgeMs: this.options.retentionMs,
+      preserveSegments: true,
+      maxTotalBytes: this.options.maxFileSize * this.options.maxFiles,
       sync: this.options.fsync,
     });
 
@@ -81,7 +83,7 @@ export class MotorJournal {
   }
 
   // ============================================================================
-  // Write-ahead append (idempotente por scope+key)
+  // Write-ahead append (scope+key são metadados; não descartam transições recorrentes)
   // ============================================================================
 
   async append<K extends MotorEventType>(

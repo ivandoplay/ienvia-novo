@@ -1,5 +1,8 @@
 # Índice único dos testes
 
+Requer Node 24.x e `npm ci` na raiz, em `motor/` e em `laboratorios/motor-novo/`.
+Ver [contratos de engenharia](../docs/ENGENHARIA.md).
+
 Execute comandos na raiz do repositório, exceto quando indicado. Testes automatizados usam dublês ou banco em memória; não devem depender da conta real nem enviar mensagens a clientes.
 
 | Tipo | Local | Comando |
@@ -9,6 +12,8 @@ Execute comandos na raiz do repositório, exceto quando indicado. Testes automat
 | Navegador (desktop e celular) | `web/e2e/` | `npm run test:e2e` |
 | Regras de orçamento/ferramentas | `tests/tooling/` | `npm run test:tooling` |
 | Protótipo independente do motor | `laboratorios/motor-novo/tests/` | `npm run test:motor-novo` |
+| Protótipo TypeScript (não é produção) | `src/lib/motor/` | `npm run test:motor` |
+| Tipos dos experimentos | configurações próprias | `npm run check:motor && npm run check:motor-novo` |
 | Runtime do motor | `motor/test/` | `cd motor && npm test` |
 | Tipos e contratos | configurações dos pacotes | `npm run check` |
 | Build de produção | `web/` | `npm run build` |
@@ -33,3 +38,19 @@ Somente quando explicitamente autorizados e no destino permitido. Não executar 
 ## Diagnóstico exploratório histórico
 
 `tests/exploratorios/auditoria-ampla.ts` preserva a varredura ampla anterior e usa somente dublês. Fica fora da suíte padrão: há achados conhecidos de hidratação e seletores desatualizados, documentados em continuidade. Não interpretar a existência desse arquivo como teste aprovado. Ao retomar essa auditoria, configurar uma execução Playwright explícita a partir da raiz e salvar resultados em `.cache/evidencias/`. Não copiá-lo para produção nem usar dados reais para fazê-lo passar.
+
+## Gate e limites conhecidos
+
+`npm run verificar` inclui tipos, lint, testes dos três motores, build e E2E. É fail-fast:
+se uma etapa falha, as seguintes não rodam; usar os comandos individuais para diagnóstico.
+`npm run test:regressao` não inclui navegador. O CI local usa jobs independentes.
+
+Instalar navegador: `cd web && npx playwright install --with-deps chromium`.
+Ambiente com memória limitada: `cd web && IENVIA_E2E_WEBPACK=1 npx playwright test`.
+Build alternativo: `npm run build -w web -- --webpack`. Isso não prova o build Turbopack.
+Passar seletores/opções diretamente ao Playwright em web, não à raiz sem encaminhamento.
+
+O snapshot histórico é verificado no prefixo declarado em `ate_migracao`; novos contratos
+de migração e segurança são testados separadamente no esquema atual. Os E2E amplos
+ainda têm falhas de asserção/timeout pendentes.
+Resultados correntes estão em CONTINUIDADE; nenhuma suíte parcial autoriza publicação.

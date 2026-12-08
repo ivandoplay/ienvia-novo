@@ -68,7 +68,7 @@ export async function salvarRegrasDeSeguranca(entrada: ConfiguracaoDeSeguranca):
   return { ok: true, configuracao: entrada };
 }
 
-export async function testarAlertaDeSeguranca(): Promise<{ ok: true } | { ok: false; erro: string }> {
+export async function testarAlertaDeSeguranca(): Promise<{ ok: true; situacao: 'enviado' | 'enfileirado' } | { ok: false; erro: string }> {
   const sessao = await obterSessao();
   if (!sessao?.workspaceAtivo) return { ok: false, erro: SESSAO_EXPIRADA };
   if (sessao.workspaceAtivo.papel !== 'owner') {
@@ -89,14 +89,17 @@ export async function testarAlertaDeSeguranca(): Promise<{ ok: true } | { ok: fa
     incluirMensagens: false,
   });
 
-  await enviarAlertaViaRpc({
+  const resultado = await enviarAlertaViaRpc({
     supabase: supabaseServico,
     workspaceId: sessao.workspaceAtivo.id,
     kind: 'test',
     bodyText: textoTeste,
   });
 
-  return { ok: true };
+  if (resultado.situacao === 'enviado' || resultado.situacao === 'enfileirado') {
+    return { ok: true, situacao: resultado.situacao };
+  }
+  return { ok: false, erro: 'O teste não teve envio confirmado. Confira o número configurado e um chip conectado; se houve tentativa incerta, verifique o WhatsApp antes de repetir.' };
 }
 
 export async function adicionarNumeroIgnorado(dados: {

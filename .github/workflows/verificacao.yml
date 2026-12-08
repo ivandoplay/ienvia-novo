@@ -1,0 +1,51 @@
+name: Verificação local reproduzível
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  contratos:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        comando:
+          - npm run check && npm run check:motor && npm run check:motor-novo
+          - npm run lint && npm run lint:motor
+          - npm test
+          - npm run test:tooling && npm run repo:check
+          - npm run test:motor && npm run test:motor-novo
+          - npm run test:motor:existente
+          - npm run build
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm ci --prefix laboratorios/motor-novo
+      - run: npm ci --prefix motor
+      - run: ${{ matrix.comando }}
+  navegador:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        projeto: [computador, celular]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+        working-directory: web
+      - run: npx playwright test --project=${{ matrix.projeto }}
+        working-directory: web
+        env:
+          IENVIA_E2E_WEBPACK: '1'
+          NEXT_TELEMETRY_DISABLED: '1'

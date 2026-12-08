@@ -1,3 +1,4 @@
+import { CorpoGrandeDemais, lerTextoLimitado } from '@/lib/http/corpo';
 import { recuperarHistoricoEvolution, continuarHistoricoEvolution } from '@/lib/evolution/historico';
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { enviarAlertaViaRpc, textoAlertaDesconexao } from '@/lib/atendente/alertas';
@@ -60,8 +61,14 @@ export async function processarAvisoEvolution(pedido: Request, opcoes: OpcoesDoA
   const segredo = /^Bearer\s+(\S+)$/i.exec(pedido.headers.get('authorization') ?? '')?.[1];
   if (!segredo || segredo.length > 200) return responder(401, { ok: false, erro: 'não autorizado' });
 
-  const bruto = await pedido.text();
-  if (bruto.length > CORPO_MAXIMO) return responder(413, { ok: false, erro: 'aviso grande demais' });
+  let bruto: string;
+  try {
+    bruto = await lerTextoLimitado(pedido, CORPO_MAXIMO);
+  } catch (erro) {
+    return erro instanceof CorpoGrandeDemais
+      ? responder(413, { ok: false, erro: 'aviso grande demais' })
+      : responder(400, { ok: false, erro: 'aviso ilegível' });
+  }
 
   let corpo: unknown;
   try {

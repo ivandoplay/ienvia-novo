@@ -85,7 +85,7 @@ export default defineConfig({
       timeout: 20_000,
     },
     {
-      command: `next build && next start --port ${PORTA_PAINEL}`,
+      command: `next build ${process.env.IENVIA_E2E_WEBPACK === '1' ? '--webpack' : ''} && next start --port ${PORTA_PAINEL}`,
       url: `http://localhost:${PORTA_PAINEL}/login`,
       env: ambienteDoPainel,
       reuseExistingServer: false,

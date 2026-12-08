@@ -1,7 +1,7 @@
 {
-  "name": "@ienvia/motor",
+  "name": "@ienvia/motor-experimental",
   "version": "1.0.0",
-  "description": "Motor de mensagens Ienvia com journal durável",
+  "description": "Prot\u00f3tipo TypeScript com journal; n\u00e3o substitui motor/",
   "type": "module",
   "main": "./index.ts",
   "types": "./index.ts",
@@ -9,7 +9,6 @@
     "check": "tsc --noEmit",
     "lint": "eslint .",
     "test:unit": "vitest run --config vitest.config.ts --reporter=verbose",
-    "test:e2e": "vitest run --config vitest.e2e.config.ts --reporter=verbose",
     "test": "npm run test:unit"
   },
   "dependencies": {},
@@ -22,6 +21,7 @@
     "@typescript-eslint/parser": "^7.0.0"
   },
   "engines": {
-    "node": ">=20.0.0"
-  }
+    "node": ">=24"
+  },
+  "private": true
 }

@@ -10,7 +10,8 @@
     "test:journal": "tsx --test journal.test.ts",
     "test:journal:stress": "tsx --test journal.stress.test.ts",
     "check": "tsc --noEmit",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "test": "node --test tests/*.test.mjs && npm run test:journal && npm run test:journal:stress"
   },
   "devDependencies": {
     "@eslint/js": "^9.0.0",

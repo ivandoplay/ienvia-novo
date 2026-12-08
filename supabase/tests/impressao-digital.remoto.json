@@ -47,5 +47,7 @@
       "itens": 65,
       "md5": "f057aa90ade05197d8ef5211819c2c32"
     }
-  }
+  },
+  "ate_migracao": "20261128150000_campaign_rhythm_visibility.sql",
+  "proveniencia_git": "23e3e36"
 }

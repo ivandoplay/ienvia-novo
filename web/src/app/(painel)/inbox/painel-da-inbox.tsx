@@ -8,7 +8,6 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
 import { formatarDuracaoAudio } from '@ienvia/shared/recursos';
-import { obterAccessTokenDoSupabase } from '@/lib/supabase/token';
 import { Dialogo } from '@/components/ui/dialogo';
 import { Icone } from '@/components/ui/icone';
 import type { RecursosParaInbox } from '@/lib/dados/recursos';
@@ -491,7 +490,6 @@ export function PainelDaInbox({
   limiteDeMensagens,
   ehDono,
   evolutionConfigurada,
-  accessTokenSupabase = null,
 }: Props) {
   const router = useRouter();
   const [pendentes, setPendentes] = useState<Pendente[]>([]);

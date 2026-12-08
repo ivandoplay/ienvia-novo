@@ -4,6 +4,49 @@ Este arquivo descreve o trabalho atual. Relatórios antigos não são prova do e
 
 Guia ampliado: [passagem para outra IA](PASSAGEM-PARA-OUTRA-IA.md). Texto de abertura: [prompt de retomada](PROMPT-DE-RETOMADA.md).
 
+## Atualização de engenharia local (prevalece sobre os estados históricos abaixo)
+
+O usuário autorizou correções locais e commit, sem push/merge/deploy. Deploy na Vercel
+somente mediante novo pedido explícito. Referência anterior: `ba98ab4`. Preservar fora do
+commit os cinco modos executáveis já modificados antes desta manutenção.
+
+### Validação mais recente
+
+- Node 24; suíte principal completa com dois workers: **1.182 testes passaram**, 73 arquivos.
+- Motor existente: **138 passaram**. Protótipo TS: **21 passaram**.
+- Laboratório: **8 regras, 21 journal e 9 stress passaram**.
+- Segurança no navegador após correção dos alertas e atualização do contrato do dublê:
+  **4 E2E passaram**, desktop e celular. Enfileirado não é entregue.
+- Tipos/lints e build Webpack passaram na rodada final antes do commit. CI remoto ainda não rodou.
+- Histórico de E2E amplo: 183 passaram, 32 falharam, 9 ignorados, 1 interrompido e
+  237 não rodaram. Recorte celular anterior: 12 passaram e 1 falhou (barra fixed vs static).
+  Esses conjuntos NÃO foram integralmente homologados. Não chamar de produto aprovado.
+- O build Turbopack anterior foi encerrado com código 137. A alternativa Webpack passou.
+
+### Implementação
+
+Replay/retensão limitada e ordem de segmentos no protótipo; encaminhamento MESSAGES_SET;
+limites de bytes no Porteiro e no ingresso Evolution Next/Edge; orçamento compartilhado de
+transcrição; extração de tipos/limites/ZIP com import map Deno; remoção de bindings mortos;
+CI e guias. Alertas agora retornam resultado, checam erro na finalização, aceitam o telefone
+em dígitos da RPC e não afirmam sucesso quando só houve fila ou falha.
+
+Banco: a divergência foi isolada à edição histórica de `phase3_crm` (commit 7b3c85d).
+Restaurado o conteúdo original, igual ao commit do retrato remoto 23e3e36. Nova migração
+`20261128160000_contacts_directory_tag_filter.sql` contém a evolução, com overload de
+sete argumentos obrigatórios e fachada de seis argumentos/defaults. Testado upgrade da
+assinatura intermediária, reaplicação, filtro manual, etiqueta e isolamento entre empresas.
+O retrato remoto mantém todos os hashes anteriores; ganhou apenas proveniência e cutoff.
+O teste compara o prefixo histórico ao retrato; as regras de segurança e CRM validam o
+esquema mais recente. **A nova migração não foi aplicada em produção.**
+
+### Pendências de aceite global
+
+E2E amplos, revisão exaustiva das entradas privilegiadas, checkpoint/corrupção/multiwriter
+do journal, limites das demais entradas e extração gradual Inbox/atendente. Runtime Deno
+remoto e WhatsApp real não foram executados. O commit é um marco de manutenção validada,
+não conclusão de todas as fases ou autorização para publicar. Ver [ENGENHARIA.md](ENGENHARIA.md).
+
 ## Onde trabalhar
 
 - Repositório canônico: `ivandoplay/ienvia-novo`, pasta `/home/user/ienvia`.

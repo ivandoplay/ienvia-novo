@@ -7,6 +7,8 @@ Implementação iniciada do zero, isolada do motor de produção. **Não conecta
 ```text
 src/                 Regras e futuras implementações do protótipo
   conversas.mjs      Classificação individual e projeção de pendências
+journal.ts           Journal experimental e persistência segmentada
+journal*.test.ts     Contratos sintéticos de persistência e stress
 tests/               Testes automatizados com dados sintéticos
 package.json         Comandos próprios; Node.js 24 ou superior
 ```
@@ -21,7 +23,10 @@ Na raiz do repositório:
 npm run test:motor-novo
 ```
 
-Ou nesta pasta: `npm test`. Não há comando `start`: conexão e persistência ainda não existem.
+Ou nesta pasta: `npm test`. Não há comando `start`: conexão WhatsApp não existe. Há journal experimental; não equivale a persistência completa de sessão.
+
+`npm test` roda regras, journal e stress. Instalar dependências com `npm ci` nesta pasta.
+Limites de segurança e distinção do protótipo TS: [guia de engenharia](../../docs/ENGENHARIA.md).
 
 ## Decisões aprovadas
 

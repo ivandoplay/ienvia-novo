@@ -417,3 +417,23 @@ test('sync:false ainda entrega os dados depois de close e reabertura', async () 
     limpar(directory);
   }
 });
+
+
+test('ordem de segmentos com o mesmo timestamp sobrevive ao restart', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'journal-ordem-'));
+  const original = Date.now;
+  try {
+    Date.now = () => 1_800_000_000_000;
+    const journal = createJournal<number>({ directory: dir, maxBytes: 200, sync: false, preserveSegments: true });
+    for (let i = 0; i < 20; i++) await journal.append({ scope: 'fixture', key: String(i), payload: i });
+    await journal.close();
+    const reiniciado = createJournal<number>({ directory: dir, maxBytes: 200, sync: false, preserveSegments: true });
+    const resultado: number[] = [];
+    for await (const entry of reiniciado.replay(() => undefined)) resultado.push(entry.payload);
+    assert.deepEqual(resultado, Array.from({ length: 20 }, (_, i) => i));
+    await reiniciado.close();
+  } finally {
+    Date.now = original;
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

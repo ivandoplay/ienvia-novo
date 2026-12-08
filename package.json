@@ -2,10 +2,10 @@
   "name": "ienvia",
   "version": "6.0.0-alpha.0",
   "private": true,
-  "description": "Ienvia — atendimento inteligente e CRM para WhatsApp (reescrita limpa do ZAP-IA Studio)",
+  "description": "Ienvia \u2014 atendimento inteligente e CRM para WhatsApp (reescrita limpa do ZAP-IA Studio)",
   "type": "module",
   "engines": {
-    "node": ">=22.12"
+    "node": "24.x"
   },
   "workspaces": [
     "shared",
@@ -21,14 +21,17 @@
     "test:unit": "vitest run --project shared --project web",
     "test:db": "vitest run --project banco",
     "test:e2e": "npm run test:e2e -w web",
-    "verificar": "npm run check && npm run lint && npm test && npm run build && npm run test:e2e",
+    "verificar": "npm run repo:check && npm run check && npm run check:motor && npm run check:motor-novo && npm run lint && npm run test:regressao && npm run build && npm run test:e2e",
     "workspace:check": "node scripts/workspace-budget.mjs",
     "repo:check": "node scripts/repo-check.mjs",
     "test:tooling": "node --test tests/tooling/*.test.mjs",
     "test:motor-novo": "npm test --prefix laboratorios/motor-novo",
     "test:motor": "vitest run --root src/lib/motor --config vitest.config.ts",
     "check:motor": "tsc --noEmit -p src/lib/motor/tsconfig.json",
-    "lint:motor": "eslint src/lib/motor --config src/lib/motor/eslint.config.js"
+    "lint:motor": "eslint src/lib/motor --config src/lib/motor/eslint.config.js",
+    "test:motor:existente": "npm test --prefix motor",
+    "check:motor-novo": "npm run check --prefix laboratorios/motor-novo",
+    "test:regressao": "npm run test:tooling && npm test && npm run test:motor && npm run test:motor-novo && npm run test:motor:existente"
   },
   "devDependencies": {
     "@electric-sql/pglite": "0.5.16",

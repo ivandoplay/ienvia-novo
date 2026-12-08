@@ -2,11 +2,12 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { beforeAll, describe, expect, test } from 'vitest';
-import { bancoDaRodada, type BancoDeTeste } from './helpers/banco';
+import { bancoDaRodada, criarBanco, type BancoDeTeste } from './helpers/banco';
 
 const aqui = path.dirname(fileURLToPath(import.meta.url));
 
 interface Retrato {
+  ate_migracao: string;
   categorias: Record<string, { itens: number; md5: string }>;
 }
 
@@ -17,15 +18,22 @@ beforeAll(async () => {
 });
 
 describe('esquema do banco', () => {
-  test('as migrações do Git reproduzem o esquema Ienvia capturado no Supabase real', async () => {
+  test('o prefixo histórico das migrações reproduz o retrato remoto versionado', async () => {
     const sql = await fs.readFile(path.join(aqui, 'impressao-digital.sql'), 'utf8');
     const remoto = JSON.parse(await fs.readFile(path.join(aqui, 'impressao-digital.remoto.json'), 'utf8')) as Retrato;
 
-    const resultado = await banco.db.query<{ categoria: string; itens: number; md5: string }>(sql);
-    const local = Object.fromEntries(resultado.rows.map((linha) => [linha.categoria, { itens: linha.itens, md5: linha.md5 }]));
-
-    // Se falhar: ou alguém editou uma migração já aplicada, ou o banco real mudou por fora do Git.
-    expect(local).toEqual(remoto.categorias);
+    // O retrato foi capturado no commit 23e3e36. Migrações novas ainda não publicadas
+    // não podem ser comparadas a ele como se já existissem no remoto.
+    expect(remoto.ate_migracao).toBe('20261128150000_campaign_rhythm_visibility.sql');
+    const historico = await criarBanco({ ate: remoto.ate_migracao });
+    try {
+      const resultado = await historico.db.query<{ categoria: string; itens: number; md5: string }>(sql);
+      const local = Object.fromEntries(resultado.rows.map((linha) => [linha.categoria, { itens: linha.itens, md5: linha.md5 }]));
+      // Nenhum hash remoto foi regenerado. Alterar migração antiga ainda quebra este teste.
+      expect(local).toEqual(remoto.categorias);
+    } finally {
+      await historico.fechar();
+    }
   });
 
   test('toda tabela tem a trava de linhas (RLS) ligada', async () => {

@@ -14,6 +14,12 @@ export type KindAlertaDoBanco =
   | 'campaign_uncertain'
   | 'test';
 
+/** Resultado observável; enfileirado não significa entregue no WhatsApp. */
+export type ResultadoDoAlerta =
+  | { situacao: 'enviado' | 'enfileirado' }
+  | { situacao: 'ignorado'; motivo: string }
+  | { situacao: 'falha'; etapa: 'preparo' | 'envio' | 'confirmacao' | 'inesperada' };
+
 export async function enviarAlertaViaRpc(params: {
   supabase: SupabaseClient;
   workspaceId: string;
@@ -23,7 +29,7 @@ export async function enviarAlertaViaRpc(params: {
   turnId?: string | null;
   conversationId?: string | null;
   tempoLimiteMs?: number;
-}): Promise<void> {
+}): Promise<ResultadoDoAlerta> {
   const { supabase, workspaceId, kind, bodyText, preferredInstanceId, turnId, conversationId, tempoLimiteMs = 10_000 } = params;
   try {
     const { data, error } = await supabase.rpc('enqueue_workspace_admin_alert', {
@@ -34,25 +40,31 @@ export async function enviarAlertaViaRpc(params: {
       p_turn_id: turnId ?? null,
       p_conversation_id: conversationId ?? null,
     });
-    if (error || !data || typeof data !== 'object') return;
+    if (error || !data || typeof data !== 'object') return { situacao: 'falha', etapa: 'preparo' };
     const res = data as {
       result?: string;
       delivery_id?: string;
       provider_instance_name?: string;
       recipient_whatsapp?: string;
     };
+    if (res.result === 'queued_local' && res.delivery_id) return { situacao: 'enfileirado' };
+    const motivosIgnorados = ['disabled', 'event_disabled', 'no_whatsapp', 'no_connected_chip', 'duplicate'];
+    if (res.result && motivosIgnorados.includes(res.result)) return { situacao: 'ignorado', motivo: res.result };
     if (res.result !== 'ready_evolution' || !res.delivery_id || !res.provider_instance_name || !res.recipient_whatsapp) {
-      return;
+      return { situacao: 'falha', etapa: 'preparo' };
     }
 
-    const numero = numeroParaEnvio(res.recipient_whatsapp);
-    if (!numero) return;
+    // A RPC atual retorna dígitos; aceitar também o JID individual do contrato antigo.
+    // Não normalizar texto arbitrário nem aceitar grupos/LID como telefone.
+    const numero = numeroParaEnvio(res.recipient_whatsapp)
+      ?? (/^[1-9][0-9]{9,14}$/.test(res.recipient_whatsapp) ? res.recipient_whatsapp : null);
+    if (!numero) return { situacao: 'falha', etapa: 'preparo' };
     const envio = await enviarTexto(res.provider_instance_name, numero, bodyText, {
       digitandoMs: 0,
       tempoLimite: tempoLimiteMs,
     });
 
-    await supabase.rpc('finish_admin_alert_delivery', {
+    const confirmacao = await supabase.rpc('finish_admin_alert_delivery', {
       p_workspace_id: workspaceId,
       p_delivery_id: res.delivery_id,
       p_status: envio.situacao === 'enviada' ? 'sent' : envio.situacao === 'nao_enviada' ? 'failed' : 'uncertain',
@@ -64,12 +76,17 @@ export async function enviarAlertaViaRpc(params: {
             ? envio.detalhe
             : null,
     });
+    if (confirmacao.error) return { situacao: 'falha', etapa: 'confirmacao' };
+    return envio.situacao === 'enviada'
+      ? { situacao: 'enviado' }
+      : { situacao: 'falha', etapa: 'envio' };
   } catch (erro) {
     console.error('[alertas] falha ao despachar alerta administrativo:', {
       workspaceId,
       kind,
-      erro: erro instanceof Error ? erro.message : String(erro),
+      tipo: erro instanceof Error ? erro.name : 'ErroDesconhecido',
     });
+    return { situacao: 'falha', etapa: 'inesperada' };
   }
 }
 

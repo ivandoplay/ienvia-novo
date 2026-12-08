@@ -176,9 +176,9 @@ export class Motor extends EventEmitter {
   private async onMensagemEnviada(payload: EventPayloadMap['mensagem.enviada']): Promise<void> {
     const existing = this.state.mensagens.get(payload.id);
     if (existing) {
-      existing.status = 'enviada';
-      (existing as unknown as Record<string, unknown>).messageId = payload.messageId;
-      existing.timestamp = payload.timestamp;
+      // Compatibilidade com journals antigos: recibos não rebaixam leitura/entrega.
+      if (existing.status !== 'entregue' && existing.status !== 'lida') existing.status = 'enviada';
+      if (payload.messageId) existing.messageId = payload.messageId;
       this.emit('mensagem:enviada', existing);
     }
   }
@@ -357,12 +357,9 @@ export class Motor extends EventEmitter {
     const existing = this.state.mensagens.get(id);
     if (!existing) return null;
 
-    await this.journal.append('mensagem.atualizada', { id, status });
-    existing.status = status;
-    if (messageId) (existing as unknown as Record<string, unknown>).messageId = messageId;
-    if (status === 'enviada' || status === 'entregue' || status === 'lida') {
-      await this.journal.append('mensagem.enviada', { id, messageId: messageId ?? '', timestamp: new Date().toISOString() });
-    }
+    const atualizacao = { id, status, ...(messageId ? { messageId } : {}) };
+    await this.journal.append('mensagem.atualizada', atualizacao);
+    Object.assign(existing, atualizacao);
     this.emit('mensagem:atualizada', existing);
     return existing;
   }

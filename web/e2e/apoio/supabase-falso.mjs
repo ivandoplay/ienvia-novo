@@ -1194,7 +1194,8 @@ function acoesDoServidor(res, nome, corpo) {
 
   if (nome === 'enqueue_workspace_admin_alert') {
     campanhasSegurancaDoBanco.registrarAlerta(corpo);
-    return responder(res, 200, { result: 'queued' });
+    // Contrato real da RPC para fila local; o dublê registra a intenção, não entrega.
+    return responder(res, 200, { result: 'queued_local', delivery_id: crypto.randomUUID(), command_id: crypto.randomUUID() });
   }
 
   if (nome === 'read_workspace_ai_keys_for_simulator') {

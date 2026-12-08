@@ -315,6 +315,8 @@ export async function transcreverAudio(pedido: {
   audio: Uint8Array;
   contentType: string;
   modelo?: string;
+  /** Orçamento total compartilhado entre todos os modelos de reserva. */
+  tempoLimiteMs?: number;
 }): Promise<{ texto: string; modelo: string }> {
   if (!pedido.chave) throw new ErroDeIa('gemini', 'chave_invalida', 'Nenhuma chave do Gemini cadastrada.');
   if (pedido.audio.byteLength === 0) throw new ErroDeIa('gemini', 'recusada', 'O arquivo de áudio chegou vazio.');
@@ -339,13 +341,16 @@ export async function transcreverAudio(pedido: {
     generationConfig: { temperature: 0, maxOutputTokens: 2048 },
   };
 
+  const prazo = Date.now() + Math.max(0, pedido.tempoLimiteMs ?? TEMPO_LIMITE_DA_TRANSCRICAO);
   let ultimoErro: ErroDeIa | null = null;
   for (const modelo of candidatos) {
+    const restante = Math.floor(prazo - Date.now());
+    if (restante <= 0) throw new ErroDeIa('gemini', 'indisponivel', 'Tempo de transcrição esgotado.');
     const { status, dados } = await chamar(
       'gemini',
       `${enderecoDoProvedor('gemini')}/v1beta/models/${modelo}:generateContent`,
       { method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': pedido.chave }, body: JSON.stringify(corpo) },
-      TEMPO_LIMITE_DA_TRANSCRICAO,
+      Math.min(TEMPO_LIMITE_DA_TRANSCRICAO, restante),
     );
 
     if (status < 200 || status >= 300) {

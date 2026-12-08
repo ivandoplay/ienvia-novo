@@ -141,3 +141,22 @@ describe('porteiro Cloudflare', () => {
     expect((buscar.mock.calls[1]?.[1]?.headers as Record<string, string>)['x-ienvia-cron']).toBe('segredo-cron');
   });
 });
+
+
+describe('regressões de histórico e limite na borda', () => {
+  test.each(['messages.set', 'MESSAGES_SET'])('encaminha histórico %s sem transformá-lo em mensagem live', async (event) => {
+    const buscar = vi.fn<typeof fetch>().mockResolvedValue(new Response('{}', { status: 200 }));
+    const corpo = { event, instance: 'fixture', data: { messages: [] } };
+    const resposta = await atenderNoPorteiro(pedidoWebhook(corpo), ENV_PADRAO, buscar);
+    expect(resposta.status).toBe(200);
+    expect(buscar).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(String(buscar.mock.calls[0]?.[1]?.body))).toEqual(corpo);
+  });
+
+  test('limita bytes UTF-8 mesmo sem Content-Length', async () => {
+    const buscar = vi.fn<typeof fetch>();
+    const resposta = await atenderNoPorteiro(pedidoWebhook('ã'.repeat(2_000_001)), ENV_PADRAO, buscar);
+    expect(resposta.status).toBe(413);
+    expect(buscar).not.toHaveBeenCalled();
+  });
+});
