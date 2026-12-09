@@ -1,4 +1,4 @@
-/** Print do "Assumir / Devolver para a IA" no celular e no computador, com a IA ligada na conversa. */
+/** Print do "Assumir / Retomar IA" no celular e no computador, com a IA ligada na conversa. */
 import { test, expect } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 import { entrar } from './apoio/sessao';
@@ -31,9 +31,10 @@ for (const alvo of ['computador', 'celular'] as const) {
 
     await assumir.click();
     await expect(faixa).toContainText('assumida por uma pessoa');
-    const devolver = faixa.getByRole('button', { name: 'Devolver para a IA' });
+    // Depois de assumir, a única ação possível é devolver — na tela, ela se chama "Retomar IA".
+    const devolver = faixa.getByRole('button', { name: 'Retomar IA' });
     const caixa2 = await devolver.boundingBox();
-    console.log(`[${alvo}] botão Devolver: ${Math.round(caixa2?.width ?? 0)}x${Math.round(caixa2?.height ?? 0)}`);
+    console.log(`[${alvo}] botão Retomar IA: ${Math.round(caixa2?.width ?? 0)}x${Math.round(caixa2?.height ?? 0)}`);
     await page.screenshot({ path: `.cache/evidencias/correcoes-12-11/${alvo}-08-devolver.png` });
   });
 }

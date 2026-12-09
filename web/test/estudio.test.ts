@@ -13,8 +13,40 @@ import {
   selecionarContextoDoTurno,
 } from '@/lib/ia/estudio';
 import { BASE_EM_BRANCO } from '@/lib/ia/treinamento';
+import { LIMITES_DO_ESTUDIO } from '@/lib/ia/estudio/limites';
 
 const enc = (t: string) => new TextEncoder().encode(t);
+
+/** Monta um ZIP de uma entrada sem passar pelas validações do gerador, para testar o leitor. */
+function gerarZipPelaForca({ caminho, dados }: { caminho: string; dados: Uint8Array }): Uint8Array {
+  const nome = enc(caminho);
+  const soma = (() => {
+    let c = 0xffffffff;
+    for (const b of dados) {
+      c ^= b;
+      for (let k = 0; k < 8; k += 1) c = (c & 1) !== 0 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    }
+    return (c ^ 0xffffffff) >>> 0;
+  })();
+  const local = new Uint8Array(30 + nome.length);
+  const vl = new DataView(local.buffer);
+  vl.setUint32(0, 0x04034b50, true); vl.setUint16(4, 20, true); vl.setUint16(6, 0x0800, true);
+  vl.setUint32(14, soma, true); vl.setUint32(18, dados.length, true); vl.setUint32(22, dados.length, true);
+  vl.setUint16(26, nome.length, true); local.set(nome, 30);
+  const central = new Uint8Array(46 + nome.length);
+  const vc = new DataView(central.buffer);
+  vc.setUint32(0, 0x02014b50, true); vc.setUint16(4, 20, true); vc.setUint16(6, 20, true);
+  vc.setUint16(8, 0x0800, true); vc.setUint32(16, soma, true); vc.setUint32(20, dados.length, true);
+  vc.setUint32(24, dados.length, true); vc.setUint16(28, nome.length, true); vc.setUint32(42, 0, true);
+  central.set(nome, 46);
+  const fim = new Uint8Array(22);
+  const vf = new DataView(fim.buffer);
+  vf.setUint32(0, 0x06054b50, true); vf.setUint16(8, 1, true); vf.setUint16(10, 1, true);
+  vf.setUint32(12, central.length, true); vf.setUint32(16, local.length + dados.length, true);
+  const saida = new Uint8Array(local.length + dados.length + central.length + fim.length);
+  saida.set(local, 0); saida.set(dados, local.length); saida.set(central, local.length + dados.length); saida.set(fim, saida.length - fim.length);
+  return saida;
+}
 
 describe('Estúdio: leitura, validação e códigos', () => {
   test('lê do banco em snake_case e devolve validado para gravar de volta', () => {
@@ -73,6 +105,41 @@ describe('ZIP puro e proteção Zip-Slip', () => {
       expect(caminhoSeguroNoZip(ruim), ruim).toBe(false);
     }
     expect(() => gerarZipDoTreinamento([{ caminho: '../fora.txt', conteudo: 'x' }])).toThrow(/inválido/);
+  });
+
+  test('leitor e gerador usam o mesmo teto de 2 MB por entrada', async () => {
+    // Grava um ZIP à mão para provar o limite do LEITOR (independente do gerador).
+    const conteudo = new Uint8Array(LIMITES_DO_ESTUDIO.entradaZipBytes + 1);
+    const zipGrande = gerarZipPelaForca({ caminho: 'grande.bin', dados: conteudo });
+    await expect(lerZipDoTreinamento(zipGrande)).rejects.toThrow(/fora do limite/);
+    // E o gerador recusa antes de produzir um backup que ele mesmo não conseguiria ler.
+    expect(() => gerarZipDoTreinamento([{ caminho: 'grande.bin', conteudo }])).toThrow(/2 MB/);
+  });
+
+  test('recusa ZIP cujo nome local diverge do diretório central (arquivo trocado no meio)', async () => {
+    const zip = new Uint8Array(gerarZipDoTreinamento([{ caminho: 'ok.txt', conteudo: 'conteudo' }]));
+    const alvo = new TextEncoder().encode('ok.txt');
+    let trocas = 0;
+    for (let i = 0; i + 30 < zip.length; i += 1) {
+      if (zip[i] === 0x50 && zip[i + 1] === 0x4b && zip[i + 2] === 0x03 && zip[i + 3] === 0x04) {
+        // Nome local passa a discordar do nome do diretório central.
+        zip.set(alvo, i + 30);
+        zip[i + 30] = 'x'.charCodeAt(0);
+        trocas += 1;
+      }
+    }
+    expect(trocas).toBeGreaterThan(0);
+    await expect(lerZipDoTreinamento(zip)).rejects.toThrow(/Cabeçalhos divergentes/);
+  });
+
+  test('recusa ZIP cujo entry smuggles um offset local fora da área de dados', async () => {
+    const zip = new Uint8Array(gerarZipDoTreinamento([{ caminho: 'a.txt', conteudo: 'x' }]));
+    const view = new DataView(zip.buffer);
+    const eocd = zip.length - 22;
+    const cdInicio = view.getUint32(eocd + 16, true);
+    // Aponta o offset local para o próprio diretório central: não é um cabeçalho local válido.
+    view.setUint32(cdInicio + 42, cdInicio, true);
+    await expect(lerZipDoTreinamento(zip)).rejects.toThrow(/Entrada local inválida/);
   });
 
   test('gera e relê um ZIP de backup completo sem perda de dados', async () => {

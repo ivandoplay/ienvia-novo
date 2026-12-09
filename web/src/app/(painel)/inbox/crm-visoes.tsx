@@ -48,6 +48,7 @@ export function CartaoCrmDoContato({
   aoApagarContato,
   aoAbrirEtiquetas,
   idDaFicha = null,
+  escopoDosCampos = '',
 }: {
   conversa: ConversaAberta;
   etapa: string;
@@ -60,6 +61,12 @@ export function CartaoCrmDoContato({
    * O `id` da ficha na coluna da direita. Existe só na versão de fora da janela: quando a ficha também
    * abre no modal (celular), dois `id` iguais na mesma tela quebrariam a ligação com o menu "Contato".
    */
+  /**
+   * Prefixo dos `id` dos campos. A ficha pode estar fora da janela E dentro dela ao mesmo tempo no
+   * computador; sem prefixo, o rótulo "Valor (R$)" de uma aponta para o campo da outra e o leitor
+   * de tela (e o teste) não sabe qual é qual.
+   */
+  escopoDosCampos?: string;
   idDaFicha?: string | null;
 }) {
   const [copiado, setCopiado] = useState<'sim' | 'falhou' | null>(null);
@@ -195,9 +202,9 @@ export function CartaoCrmDoContato({
           {conversa.valorNegocio > 0 ? <strong>{formatarReais(conversa.valorNegocio)}</strong> : null}
         </div>
         <div className="crm-campo">
-          <label htmlFor={`crm-etapa-${conversa.id}`}>Etapa do funil</label>
+          <label htmlFor={`crm-etapa-${escopoDosCampos}${conversa.id}`}>Etapa do funil</label>
           <select
-            id={`crm-etapa-${conversa.id}`}
+            id={`crm-etapa-${escopoDosCampos}${conversa.id}`}
             className="campo"
             value={conversa.etapaCrm}
             disabled={ocupado !== null}
@@ -213,9 +220,9 @@ export function CartaoCrmDoContato({
 
         <div className="crm-form-linha">
           <div className="crm-campo">
-            <label htmlFor={`crm-valor-${conversa.id}`}>Valor (R$)</label>
+            <label htmlFor={`crm-valor-${escopoDosCampos}${conversa.id}`}>Valor (R$)</label>
             <input
-              id={`crm-valor-${conversa.id}`}
+              id={`crm-valor-${escopoDosCampos}${conversa.id}`}
               className="campo"
               inputMode="decimal"
               value={valorInput}
@@ -230,9 +237,9 @@ export function CartaoCrmDoContato({
             />
           </div>
           <div className="crm-campo">
-            <label htmlFor={`crm-status-${conversa.id}`}>Situação</label>
+            <label htmlFor={`crm-status-${escopoDosCampos}${conversa.id}`}>Situação</label>
             <select
-              id={`crm-status-${conversa.id}`}
+              id={`crm-status-${escopoDosCampos}${conversa.id}`}
               className="campo"
               value={conversa.situacaoNegocio}
               disabled={ocupado !== null}
@@ -254,9 +261,9 @@ export function CartaoCrmDoContato({
 
         {conversa.situacaoNegocio === 'lost' ? (
           <div className="crm-campo">
-            <label htmlFor={`crm-perda-${conversa.id}`}>Motivo da perda</label>
+            <label htmlFor={`crm-perda-${escopoDosCampos}${conversa.id}`}>Motivo da perda</label>
             <input
-              id={`crm-perda-${conversa.id}`}
+              id={`crm-perda-${escopoDosCampos}${conversa.id}`}
               className="campo"
               value={motivoPerda}
               placeholder="Ex: Preço, fechou com concorrente..."
@@ -272,9 +279,9 @@ export function CartaoCrmDoContato({
         ) : null}
 
         <div className="crm-campo">
-          <label htmlFor={`crm-retorno-${conversa.id}`}>Lembrar retorno (Follow-up)</label>
+          <label htmlFor={`crm-retorno-${escopoDosCampos}${conversa.id}`}>Lembrar retorno (Follow-up)</label>
           <input
-            id={`crm-retorno-${conversa.id}`}
+            id={`crm-retorno-${escopoDosCampos}${conversa.id}`}
             type="datetime-local"
             className="campo"
             value={retornoInput}

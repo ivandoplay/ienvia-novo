@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { appendFileSync, mkdtempSync, readFileSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
+import { appendFileSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -210,7 +210,7 @@ test('segmento referenciado que sumiu é removido do manifesto na abertura', asy
   }
 });
 
-test('manifesto corrompido ou ausente inicia fresco sem reutilizar a geração antiga', async () => {
+test('manifesto corrompido é reconstruído a partir dos segmentos; ausente inicia fresco', async () => {
   const corrompido = pasta();
   const ausente = pasta();
   try {
@@ -220,10 +220,14 @@ test('manifesto corrompido ou ausente inicia fresco sem reutilizar a geração a
     const geracaoAntiga = a.getManifest().generation;
     writeFileSync(join(corrompido, MANIFEST_NAME), '{nao-e-json', 'utf8');
     const abertoA = createJournal<number>({ directory: corrompido });
-    assert.equal(abertoA.getManifest().segments.length, 0);
-    assert.equal(abertoA.getManifest().totalEntries, 0);
-    assert.notEqual(abertoA.getManifest().generation, geracaoAntiga);
+    assert.equal(abertoA.getManifest().generation, geracaoAntiga);
+    assert.equal(abertoA.getManifest().totalEntries, 1);
+    assert.deepEqual((await coletar(abertoA)).map((e) => e.key), ['a']);
+    await abertoA.append({ scope: 's', key: 'b', payload: 2 });
     await abertoA.close();
+    const reaberto = createJournal<number>({ directory: corrompido });
+    assert.deepEqual((await coletar(reaberto)).map((e) => e.key), ['a', 'b']);
+    await reaberto.close();
 
     const b = createJournal<number>({ directory: ausente });
     await b.append({ scope: 's', key: 'b', payload: 2 });
@@ -236,6 +240,26 @@ test('manifesto corrompido ou ausente inicia fresco sem reutilizar a geração a
   } finally {
     limpar(corrompido);
     limpar(ausente);
+  }
+});
+
+test('manifesto válido não pode apontar para arquivo fora da geração', async () => {
+  const directory = pasta();
+  try {
+    const j = createJournal<number>({ directory });
+    await j.append({ scope: 's', key: 'a', payload: 1 });
+    await j.close();
+    const m = j.getManifest();
+    writeFileSync(join(directory, MANIFEST_NAME), JSON.stringify({
+      ...m,
+      segments: [...m.segments, { file: '../fora.log', bytes: 10, entries: 1, firstTimestamp: 1, lastTimestamp: 1 }],
+    }));
+    const aberto = createJournal<number>({ directory });
+    assert.equal(aberto.getManifest().segments.length, 1);
+    assert.deepEqual((await coletar(aberto)).map((e) => e.key), ['a']);
+    await aberto.close();
+  } finally {
+    limpar(directory);
   }
 });
 
@@ -435,5 +459,52 @@ test('ordem de segmentos com o mesmo timestamp sobrevive ao restart', async () =
   } finally {
     Date.now = original;
     rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('replay segue a ordem de criação mesmo quando o relógio regride', async () => {
+  const directory = pasta();
+  const j = createJournal<number>({ directory, maxBytes: 120, sync: false });
+  try {
+    await j.append({ scope: 's', key: 'a', payload: 1 });
+    await j.append({ scope: 's', key: 'b', payload: 2 });
+    await j.close();
+    const original = Date.now;
+    try {
+      // Relógio "para trás": a ordem de captura não pode ser trocada.
+      Date.now = () => original() - 60_000;
+      const j2 = createJournal<number>({ directory, maxBytes: 120, sync: false });
+      await j2.append({ scope: 's', key: 'c', payload: 3 });
+      await j2.append({ scope: 's', key: 'd', payload: 4 });
+      await j2.close();
+    } finally {
+      Date.now = original;
+    }
+    const reaberto = createJournal<number>({ directory });
+    assert.deepEqual((await coletar(reaberto)).map((e) => e.key), ['a', 'b', 'c', 'd']);
+    await reaberto.close();
+  } finally {
+    limpar(directory);
+  }
+});
+
+test('dois journals no mesmo diretório respeitam a quota total, mesmo com manifesto defasado', async () => {
+  const directory = pasta();
+  const a = createJournal<{ pad: string }>({ directory, maxTotalBytes: 900, sync: false });
+  const b = createJournal<{ pad: string }>({ directory, maxTotalBytes: 900, sync: false });
+  try {
+    const payload = { pad: 'x'.repeat(500) };
+    let aceitos = 0;
+    const tentar = async (j: typeof a) => { try { await j.append({ scope: 's', key: `k${aceitos}`, payload }); aceitos += 1; } catch { /* limite atingido */ } };
+    await tentar(a);
+    await tentar(b);
+    await Promise.all([a.close(), b.close()]);
+    const bytesNoDisco = readdirSync(directory)
+      .filter((n) => n.endsWith('.log'))
+      .reduce((total, n) => total + statSync(join(directory, n)).size, 0);
+    assert.equal(aceitos, 1);
+    assert.ok(bytesNoDisco <= 900, `disco tem ${bytesNoDisco} bytes`);
+  } finally {
+    limpar(directory);
   }
 });

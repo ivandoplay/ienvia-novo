@@ -15,6 +15,7 @@ export const LIMITES_DO_ESTUDIO = {
   estrategia: 2000,
   playbookCentral: 12_000,
   regrasCanonicas: 12_000,
+  entradaZipBytes: 2 * 1024 * 1024,
   arquivoZipBytes: 4 * 1024 * 1024,
   expandidoZipBytes: 8 * 1024 * 1024,
   entradasZip: 250,

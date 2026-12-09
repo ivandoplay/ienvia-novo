@@ -170,7 +170,7 @@ test.describe('menu Mais da conversa', () => {
     // Clicando fora também fecha.
     await botao.click();
     await expect(menu).toBeVisible();
-    await page.getByRole('heading', { name: 'Inbox', exact: true }).click({ force: true });
+    await conversaCom(page, 'Ana').getByRole('heading', { name: 'Ana Souza', exact: true }).click();
     await expect(menu).toHaveCount(0);
     await expect(conversaCom(page, 'Ana')).toBeVisible();
   });
@@ -186,7 +186,7 @@ test.describe('silenciar conversa', () => {
     await conversaCom(page, 'Ana').waitFor();
 
     await clicarEm(page, 'Silenciar conversa');
-    await expect(page.getByRole('status').filter({ hasText: 'Conversa silenciada' })).toBeVisible();
+    await expect(page.locator('.inbox-silenciada[role=status]')).toBeVisible();
     await expect.poll(async () => (await conversaNoBanco(request, CONVERSAS_DA_INBOX.ana)).is_muted).toBe(true);
 
     // A lista mostra a marca e a conversa continua ali (silenciar não é arquivar). No celular a
@@ -346,13 +346,14 @@ test.describe('lembretes', () => {
 /* ---------------------------------------------------------------------------------------------- */
 
 test.describe('responder citando', () => {
-  test('cita uma mensagem recebida, mostra a citação e grava o vínculo', async ({ page, request }) => {
+  test('cita uma mensagem recebida, mostra a citação e grava o vínculo', async ({ page, request, isMobile }) => {
     await abrirInbox(page, `/inbox?c=${CONVERSAS_DA_INBOX.ana}`);
     await conversaCom(page, 'Ana').waitFor();
 
     const citada = baloes(page).filter({ hasText: 'Vocês entregam no centro?' }).first();
     await expect(citada).toBeVisible();
-    await citada.hover();
+    if (isMobile) await citada.getByLabel('Opções da mensagem').click();
+    else await citada.hover();
     await citada.getByRole('button', { name: 'Responder citando' }).click();
 
     // O campo mostra o que está sendo respondido.
@@ -387,12 +388,13 @@ test.describe('responder citando', () => {
     await expect(respondendo).toHaveCount(0);
   });
 
-  test('"Cancelar a citação" manda a mensagem sem citação', async ({ page, request }) => {
+  test('"Cancelar a citação" manda a mensagem sem citação', async ({ page, request, isMobile }) => {
     await abrirInbox(page, `/inbox?c=${CONVERSAS_DA_INBOX.ana}`);
     await conversaCom(page, 'Ana').waitFor();
 
     const citada = baloes(page).filter({ hasText: 'Vocês entregam no centro?' }).first();
-    await citada.hover();
+    if (isMobile) await citada.getByLabel('Opções da mensagem').click();
+    else await citada.hover();
     await citada.getByRole('button', { name: 'Responder citando' }).click();
     const respondendo = conversaCom(page, 'Ana').locator('.inbox-respondendo');
     await expect(respondendo).toBeVisible();
@@ -463,10 +465,11 @@ test.describe('procurar nesta conversa', () => {
 /* ---------------------------------------------------------------------------------------------- */
 
 test.describe('rascunho da IA', () => {
-  test('a IA escreve, nada é enviado e "Usar no campo" leva o texto ao campo', async ({ page, request }) => {
+  test('a IA escreve, nada é enviado e "Usar no campo" leva o texto ao campo', async ({ page, request, isMobile }) => {
     await abrirInbox(page, `/inbox?c=${CONVERSAS_DA_INBOX.ana}`);
     await conversaCom(page, 'Ana').waitFor();
 
+    if (isMobile) await page.getByLabel('Abrir ferramentas de envio').click();
     await conversaCom(page, 'Ana').getByRole('button', { name: 'Rascunho da IA' }).click();
     const painel = conversaCom(page, 'Ana').getByRole('group', { name: 'Rascunho feito pela IA' });
     await expect(painel).toBeVisible();
@@ -487,9 +490,10 @@ test.describe('rascunho da IA', () => {
     await expect(baloes(page).filter({ hasText: 'Resposta revisada por mim.' })).toBeVisible();
   });
 
-  test('"Descartar" não deixa nada no campo', async ({ page }) => {
+  test('"Descartar" não deixa nada no campo', async ({ page, isMobile }) => {
     await abrirInbox(page, `/inbox?c=${CONVERSAS_DA_INBOX.ana}`);
     await conversaCom(page, 'Ana').waitFor();
+    if (isMobile) await page.getByLabel('Abrir ferramentas de envio').click();
     await conversaCom(page, 'Ana').getByRole('button', { name: 'Rascunho da IA' }).click();
     const painel = conversaCom(page, 'Ana').getByRole('group', { name: 'Rascunho feito pela IA' });
     await expect(painel.locator('.inbox-rascunho-texto')).toBeVisible();

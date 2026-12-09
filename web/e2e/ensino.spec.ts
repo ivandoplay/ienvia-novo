@@ -104,6 +104,11 @@ test.describe('corrigir uma resposta da IA', () => {
     // A base Principal continua com as 3 perguntas dela; a Suporte ganhou a primeira.
     await abrirPerguntasDoTreinamento(page);
     await expect(aba(page, /^Perguntas frequentes/)).toHaveText('Perguntas frequentes (3)');
+    // O seletor de bases começa recolhido (a tela mostra só a base atual).
+    const seletorDeBases = page.locator('details.treino-gerenciar-bases');
+    if (!(await seletorDeBases.evaluate((el) => (el as HTMLDetailsElement).open))) {
+      await seletorDeBases.locator('> summary').click();
+    }
     await page.getByRole('navigation', { name: 'Bases de treinamento' }).getByRole('link', { name: /Suporte/ }).click();
     await expect(page).toHaveURL(/base=/);
     await aba(page, /^Perguntas frequentes/).click();

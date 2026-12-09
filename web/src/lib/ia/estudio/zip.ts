@@ -116,7 +116,7 @@ export async function lerZipDoTreinamento(bytes: Uint8Array): Promise<EntradaZip
       disco !== 0 ||
       (flags & ~0x808) !== 0 ||
       (metodo !== 0 && metodo !== 8) ||
-      original > 2 * 1024 * 1024 ||
+      original > LIMITES_DO_ESTUDIO.entradaZipBytes ||
       (somaExpandida += original) > LIMITES_DO_ESTUDIO.expandidoZipBytes ||
       original > Math.max(1024, comprimido * 500) ||
       ((attr >>> 16) & 0xf000) === 0xa000
@@ -142,6 +142,12 @@ export async function lerZipDoTreinamento(bytes: Uint8Array): Promise<EntradaZip
     const localNomeTam = view.getUint16(localPos + 26, true);
     const inicioDados = localPos + 30 + localNomeTam + localExtra;
     const fimDados = inicioDados + comprimido;
+    if (inicioDados > cdInicio ||
+        view.getUint16(localPos + 6, true) !== flags ||
+        view.getUint16(localPos + 8, true) !== metodo ||
+        dec.decode(bytes.subarray(localPos + 30, localPos + 30 + localNomeTam)) !== nomeBruto) {
+      throw new Error('Cabeçalhos divergentes dentro do ZIP.');
+    }
     if (fimDados > cdInicio) throw new Error('Entrada ZIP fora dos limites do arquivo.');
 
     if (ehPasta) continue;
@@ -174,6 +180,8 @@ export function gerarZipDoTreinamento(entradas: ReadonlyArray<{ caminho: string;
     vistos.add(entrada.caminho);
     const nome = enc.encode(entrada.caminho);
     const dados = typeof entrada.conteudo === 'string' ? enc.encode(entrada.conteudo) : entrada.conteudo;
+    if (nome.length > 65535) throw new Error('Nome de arquivo excede o limite do ZIP.');
+    if (dados.length > LIMITES_DO_ESTUDIO.entradaZipBytes) throw new Error('Arquivo do backup excede o limite de 2 MB por entrada.');
     total += dados.length;
     if (total > LIMITES_DO_ESTUDIO.expandidoZipBytes) throw new Error('Backup excede o limite de 8 MB.');
 

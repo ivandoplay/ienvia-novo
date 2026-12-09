@@ -62,7 +62,11 @@ test.describe('Motor de IA', () => {
   test('mostra os três provedores, a situação de cada chave e onde a IA é ligada', async ({ page }) => {
     await abrirMotor(page);
     await expect(page).toHaveTitle('Motor de IA · Ienvia');
-    await expect(page.getByRole('article')).toHaveCount(3);
+    // Três provedores + o cartão do atendente (também um article) = 4 cartões.
+    await expect(page.getByRole('article')).toHaveCount(4);
+    for (const nome of ['Google Gemini', 'OpenRouter', 'NVIDIA']) {
+      await expect(page.getByRole('article', { name: nome, exact: true })).toHaveCount(1);
+    }
 
     await expect(cartao(page, 'Google Gemini')).toContainText('Chave cadastrada');
     await expect(cartao(page, 'Google Gemini')).toContainText(`Termina em …${CHAVE_GEMINI_DE_TESTE.slice(-4)}`);
@@ -312,14 +316,20 @@ test.describe('Motor de IA', () => {
     await cartao(page, 'OpenRouter').getByRole('button', { name: /^Ver modelos/ }).click();
     const lista = cartao(page, 'OpenRouter').getByLabel('Modelos disponíveis: OpenRouter');
     await expect(lista.locator('optgroup')).toHaveCount(2);
-    await expect(lista.locator('optgroup[label="Gratuitos"] option')).toHaveText(['Google: Gemma 4 26B (free)']);
+    // O catálogo de mentira tem dois modelos gratuitos; os dois precisam aparecer na lista.
+    await expect(lista.locator('optgroup[label="Gratuitos"] option')).toHaveText([
+      'Google: Gemma 4 26B (free)',
+      'OpenRouter: Free Models Router',
+    ]);
     await lista.selectOption('google/gemma-4-26b-a4b-it:free');
     await expect(page.getByLabel('Modelo do OpenRouter')).toHaveValue('google/gemma-4-26b-a4b-it:free');
   });
 
   test('a atendente vê como está configurado, mas não muda nada nem vê o final das chaves', async ({ page }) => {
     await abrirMotor(page, 'colega');
-    await expect(page.getByText('Só o dono da conta altera o Motor de IA.')).toBeVisible();
+    // Aviso de leitura (topo) — o texto exato também aparece como recado quando uma ação é recusada;
+    // aqui o alvo é o aviso permanente, não o recado.
+    await expect(page.getByText('Só o dono da conta altera o Motor de IA. Você pode ver como ele está configurado.')).toBeVisible();
     await expect(cartao(page, 'Google Gemini')).toContainText('Chave cadastrada');
     await expect(cartao(page, 'Google Gemini')).toContainText('Guardada e protegida');
     await expect(cartao(page, 'Google Gemini')).not.toContainText('Termina em');
@@ -441,7 +451,7 @@ test.describe('Motor de IA: acessibilidade', () => {
 
   test('atendente, só leitura', async ({ page }) => {
     await abrirMotor(page, 'colega');
-    await expect(page.getByText('Só o dono da conta altera o Motor de IA.')).toBeVisible();
+    await expect(page.getByText('Só o dono da conta altera o Motor de IA. Você pode ver como ele está configurado.')).toBeVisible();
     expect(await problemasGraves(page)).toEqual([]);
   });
 });

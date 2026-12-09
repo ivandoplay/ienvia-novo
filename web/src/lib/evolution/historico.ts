@@ -1,4 +1,5 @@
 import 'server-only';
+import { randomUUID } from 'node:crypto';
 import { interpretarAviso } from '@/lib/evolution/aviso';
 import { buscarPaginaHistorico } from '@/lib/evolution/cliente';
 import { criarClienteDeServico } from '@/lib/supabase/servico';
@@ -10,17 +11,35 @@ export async function recuperarHistoricoEvolution() {
  const {data:jobs,error}=await db.from('evolution_history_recovery').select('*').eq('status','pending').order('updated_at').limit(2);
  if(error)throw new Error('Não foi possível ler fila de recuperação.');
  for(const job of jobs||[]) {
-  // Lock otimista: duas execuções não avançam o mesmo cursor.
-  const stamp=new Date().toISOString();
-  const {data:lock}=await db.from('evolution_history_recovery').update({updated_at:stamp}).eq('instance_id',job.instance_id).eq('updated_at',job.updated_at).select('instance_id');
-  if(!lock?.length)continue;
+  // Reserva atômica no banco: só um processo recebe este job; a reserva expira sozinha se ele morrer.
+  // A busca na Evolution pode levar até 15s; 90s dá margem sem deixar o chip parado por muito tempo.
+  const dono=randomUUID();
+  const {data:reserva,error:erroReserva}=await db.rpc('claim_evolution_history_recovery',{p_instance_id:job.instance_id,p_owner:dono,p_lease_seconds:90});
+  if(erroReserva)throw new Error('Não foi possível reservar a recuperação de histórico.');
+  const tomado=reserva?.job as Record<string,unknown>|undefined;
+  if(reserva?.claimed!==true||!tomado)continue;
+  const concluir=async(pagina:{next:boolean;status:'pending'|'done'|'partial'|'failed';pendentes?:number;erro?:string|null;synced?:string|null})=>{
+   const {data,error:erroConclusao}=await db.rpc('complete_evolution_history_recovery',{
+    p_instance_id:job.instance_id,p_owner:dono,p_next:pagina.next,p_status:pagina.status,
+    p_pending_identity_count:pagina.pendentes ?? null,p_last_error:pagina.erro ?? null,p_synced_at:pagina.synced ?? null,
+   });
+   // Perder a reserva (expirou) é seguro: o cursor fica com quem reivindicou depois; nada é sobrescrito.
+   if(erroConclusao||data?.completed!==true)return false;
+   return true;
+  };
   try {
    const {data:inst}=await db.from('instances').select('status,provider_instance_name').eq('id',job.instance_id).maybeSingle();
-   if(!inst||inst.status==='revoked'||inst.provider_instance_name!==job.instance_name){await db.from('evolution_history_recovery').update({status:'failed',last_error:'instance_unavailable'}).eq('instance_id',job.instance_id).eq('updated_at',stamp);continue;}
-   const pagina=await buscarPaginaHistorico(job.instance_name,job.next_page);
-   if(!pagina.registros.length && job.next_page===1){
-    await db.from('evolution_history_recovery').update({attempts:job.attempts+1,status:job.attempts>=11?'failed':'pending',last_error:'waiting_provider_history'}).eq('instance_id',job.instance_id).eq('updated_at',stamp);
-    if(job.attempts<11)await new Promise(resolve=>setTimeout(resolve,20000));
+   if(!inst||inst.status==='revoked'||inst.provider_instance_name!==job.instance_name){
+    // Chip voltou (ou foi revogado) durante a reserva: anula a tentativa desta rodada para não
+    // gastar o orçamento de novas tentativas numa condição de configuração, e libera a reserva.
+    await db.rpc('reset_evolution_history_attempts',{p_instance_id:job.instance_id});
+    await concluir({next:false,status:'failed',erro:'instance_unavailable'});continue;
+   }
+   const pagina=await buscarPaginaHistorico(job.instance_name,Number(tomado.next_page));
+   if(!pagina.registros.length && Number(tomado.next_page)===1){
+    const desistiu=Number(tomado.attempts)>=11;
+    await concluir({next:false,status:desistiu?'failed':'pending',pendentes:Number(tomado.pending_identity_count||0),erro:'waiting_provider_history'});
+    if(!desistiu)await new Promise(resolve=>setTimeout(resolve,20000));
     continue;
    }
    const mensagens=normalizarHistorico(job.instance_name,pagina.registros);
@@ -31,12 +50,14 @@ export async function recuperarHistoricoEvolution() {
 
    const {error:erroNomes}=await db.rpc('refresh_evolution_history_names',{p_instance_name:job.instance_name,p_token_sha256:job.token_sha256,p_messages:mensagens});
    if(erroNomes)throw new Error('Falha ao atualizar nomes.');
-   const pendentes=(job.pending_identity_count || 0)+mensagens.filter(m=>m.sender_jid.endsWith('@lid')).length;
+   const pendentes=(Number(tomado.pending_identity_count) || 0)+mensagens.filter(m=>m.sender_jid.endsWith('@lid')).length;
    const {data:enfileirado,error:falha}=await db.rpc('enqueue_evolution_history',{p_instance_name:job.instance_name,p_token_sha256:job.token_sha256,p_messages:mensagens});
    if(falha||enfileirado?.result==='unauthorized')throw new Error('Falha ao preservar página.');
-   await db.from('evolution_history_recovery').update({next_page:job.next_page+1,status:pagina.ultima?(pendentes?'partial':'done'):'pending',pending_identity_count:pendentes,last_synced_at:pagina.ultima?stamp:job.last_synced_at,attempts:0,last_error:null}).eq('instance_id',job.instance_id).eq('updated_at',stamp);
+   // enqueue_evolution_history é idempotente por event_id; se a reserva expirou no meio, repetir a página
+   // não duplica mensagens, e o cursor só avança com a reserva válida.
+   await concluir({next:true,status:pagina.ultima?(pendentes?'partial':'done'):'pending',pendentes,synced:pagina.ultima?new Date().toISOString():null});
   } catch {
-   await db.from('evolution_history_recovery').update({attempts:job.attempts+1,status:job.attempts>=4?'failed':'pending',last_error:'provider_or_storage_error'}).eq('instance_id',job.instance_id).eq('updated_at',stamp);
+   await concluir({next:false,status:Number(tomado.attempts)>=4?'failed':'pending',erro:'provider_or_storage_error'});
   }
  }
  await db.rpc('process_evolution_history_queue',{p_limit:100});

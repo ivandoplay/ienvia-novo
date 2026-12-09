@@ -1,3 +1,4 @@
+import { CorpoGrandeDemais, lerBytesLimitados } from '@/lib/http/corpo';
 import { NextResponse } from 'next/server';
 import { extrairTokenDoMotor, sha256Hex } from '@/lib/motor/autenticacao';
 import { criarClienteDeServico } from '@/lib/supabase/servico';
@@ -94,7 +95,7 @@ export async function POST(req: Request) {
   // Sem esse caminho, a mensagem ficaria pendente e o motor retentaria o download para sempre.
   const declarado = Number(req.headers.get('x-ienvia-media-too-large') ?? 0);
   if (Number.isFinite(declarado) && declarado > LIMITE_BYTES) {
-    await supabase.rpc('complete_media_download', {
+    const { error: erroConclusao } = await supabase.rpc('complete_media_download', {
       p_workspace_id: auth.workspace_id,
       p_message_id: messageId,
       p_outcome: 'too_large',
@@ -102,22 +103,38 @@ export async function POST(req: Request) {
       p_byte_size: Math.round(declarado),
       p_sha256_hex: null,
     });
+    if (erroConclusao) return NextResponse.json({ erro: 'Falha ao confirmar limite de mídia.' }, { status: 500 });
     return NextResponse.json({ erro: 'Arquivo excede o limite de 25 MB.', too_large: true }, { status: 413 });
   }
 
-  const buffer = Buffer.from(await req.arrayBuffer());
-  if (buffer.length === 0) return NextResponse.json({ erro: 'Arquivo vazio.' }, { status: 400 });
-  if (buffer.length > LIMITE_BYTES) {
-    await supabase.rpc('complete_media_download', {
+  let buffer: Buffer;
+  try {
+    buffer = Buffer.from(await lerBytesLimitados(req, LIMITE_BYTES));
+  } catch (erro) {
+    if (!(erro instanceof CorpoGrandeDemais)) {
+      const { error: erroConclusao } = await supabase.rpc('complete_media_download', {
+        p_workspace_id: auth.workspace_id,
+        p_message_id: messageId,
+        p_outcome: 'failed',
+        p_content_type: auth.content_type ?? 'application/octet-stream',
+        p_byte_size: 0,
+        p_sha256_hex: null,
+      });
+      if (erroConclusao) return NextResponse.json({ erro: 'Falha ao receber e registrar falha da mídia.' }, { status: 500 });
+      return NextResponse.json({ erro: 'Falha ao receber arquivo.' }, { status: 400 });
+    }
+    const { error: erroConclusao } = await supabase.rpc('complete_media_download', {
       p_workspace_id: auth.workspace_id,
       p_message_id: messageId,
       p_outcome: 'too_large',
       p_content_type: auth.content_type ?? 'application/octet-stream',
-      p_byte_size: buffer.length,
+      p_byte_size: LIMITE_BYTES + 1,
       p_sha256_hex: null,
     });
-    return NextResponse.json({ erro: 'Arquivo excede o limite de 25 MB.' }, { status: 413 });
+    if (erroConclusao) return NextResponse.json({ erro: 'Falha ao confirmar limite de mídia.' }, { status: 500 });
+    return NextResponse.json({ erro: 'Arquivo excede o limite de 25 MB.', too_large: true }, { status: 413 });
   }
+  if (buffer.length === 0) return NextResponse.json({ erro: 'Arquivo vazio.' }, { status: 400 });
 
   const contentType = req.headers.get('content-type')?.split(';')[0]?.trim() || auth.content_type || 'application/octet-stream';
   const digest = sha256Hex(buffer);
@@ -128,7 +145,7 @@ export async function POST(req: Request) {
   });
 
   if (up.error) {
-    await supabase.rpc('complete_media_download', {
+    const { error: erroConclusao } = await supabase.rpc('complete_media_download', {
       p_workspace_id: auth.workspace_id,
       p_message_id: messageId,
       p_outcome: 'failed',
@@ -136,10 +153,11 @@ export async function POST(req: Request) {
       p_byte_size: buffer.length,
       p_sha256_hex: null,
     });
+    if (erroConclusao) return NextResponse.json({ erro: 'Falha ao guardar e registrar falha da mídia.' }, { status: 500 });
     return NextResponse.json({ erro: 'Falha ao guardar arquivo no depósito.' }, { status: 500 });
   }
 
-  await supabase.rpc('complete_media_download', {
+  const { error: erroConclusao } = await supabase.rpc('complete_media_download', {
     p_workspace_id: auth.workspace_id,
     p_message_id: messageId,
     p_outcome: 'stored',
@@ -147,6 +165,9 @@ export async function POST(req: Request) {
     p_byte_size: buffer.length,
     p_sha256_hex: digest,
   });
+
+  // Objeto usa chave estável e upsert: uma repetição pode concluir sem duplicar o arquivo.
+  if (erroConclusao) return NextResponse.json({ erro: 'Arquivo guardado, mas confirmação pendente. Repita a requisição.' }, { status: 500 });
 
   return NextResponse.json({ ok: true, object_key: auth.object_key, sha256: digest, byte_size: buffer.length });
 }

@@ -485,8 +485,9 @@ function CartaoDoChip({
   const idTitulo = useId();
   const idNumero = useId();
   const [numero, setNumero] = useState('');
+  // O que o dono acabou de pedir no liga/desliga da IA, enquanto o servidor responde. Depois da resposta,
+  // quem manda é o `chip.iaLigada` que veio do servidor (a página é recarregada).
   const [iaPedida, setIaPedida] = useState<boolean | null>(null);
-  const [recadoIa, setRecadoIa] = useState<{ tipo: 'ok' | 'erro'; texto: string } | null>(null);
   const estado = descreverEstado(chip.estado);
   const conectado = chip.estado === 'connected';
   const naNuvem = chip.motor === 'evolution';
@@ -557,21 +558,17 @@ function CartaoDoChip({
               ligado={ocupado === `ia:${chip.id}` && iaPedida !== null ? iaPedida : chip.iaLigada}
               desativado={trabalhando}
               aoMudar={(ligar) => {
+                // Guarda o pedido até o servidor responder: sem isso, a caixa voltaria ao estado antigo no
+                // mesmo instante do clique. O recado ("IA ligada neste chip.") quem dá é o `executar`, que já
+                // mostra o resultado e é o único lugar com a resposta do servidor.
                 setIaPedida(ligar);
-                setRecadoIa({ tipo: 'ok', texto: `IA ${ligar ? 'ligada' : 'desligada'} neste chip.` });
                 aoMudarIa(ligar);
-                setTimeout(() => setIaPedida(null), 0);
               }}
             />
             {!chip.iaLigada && ia?.falta && (
               <Link href={ia.falta === 'chave' ? '/inteligencia-artificial' : '/treinamento'} className="btn btn-secondary btn-sm chip-ia-atalho">
                 {ia.falta === 'chave' ? 'Abrir o Motor de IA' : 'Abrir o Treinamento'}
               </Link>
-            )}
-            {recadoIa && (
-              <p className={`aviso aviso--${recadoIa.tipo === 'ok' ? 'ok' : 'erro'}`} role={recadoIa.tipo === 'ok' ? 'status' : 'alert'}>
-                {recadoIa.texto}
-              </p>
             )}
           </>
         ) : (

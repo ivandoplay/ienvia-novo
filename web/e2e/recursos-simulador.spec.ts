@@ -20,6 +20,7 @@ test.describe('Fase 6 — Catálogo & PIX, Áudios, Simulador e Atalhos na Inbox
   test('cadastra item no catálogo com foto, ativa PIX com prévia EMV, cria áudio estratégico, simula tudo na IA e dispara rápido na Inbox', async ({
     page,
     request,
+    isMobile,
   }) => {
     await entrar(page, 'inbox');
 
@@ -71,9 +72,10 @@ test.describe('Fase 6 — Catálogo & PIX, Áudios, Simulador e Atalhos na Inbox
     await expect(page.getByText(/Arquivo pronto:/)).toBeVisible();
     await page.getByLabel('Nome identificador do áudio').fill('Boas-vindas Flor de Sal');
     await page.getByLabel('Quando a IA deve acionar este áudio?').fill('Primeira dúvida sobre entrega ou troca');
-    // Transcrição automática: o botão usa a chave do Gemini guardada no cofre e escreve no campo.
-    await expect(page.getByRole('button', { name: /Transcrever com o Gemini/ })).toBeEnabled();
-    await page.getByRole('button', { name: /Transcrever com o Gemini/ }).click();
+    // Transcrição automática: a Groq é a primeira escolha e o Gemini entra como reserva autorizada.
+    // Nesta conta não há chave Groq cadastrada, então o pedido sai pela reserva Gemini (chave do cofre).
+    await expect(page.getByRole('button', { name: /Transcrever áudio/ })).toBeEnabled();
+    await page.getByRole('button', { name: /Transcrever áudio/ }).click();
     await expect(page.getByLabel(/Texto do áudio/)).not.toHaveValue('');
     const transcrito = await page.getByLabel(/Texto do áudio/).inputValue();
     expect(transcrito.length).toBeGreaterThan(10);
@@ -125,12 +127,14 @@ test.describe('Fase 6 — Catálogo & PIX, Áudios, Simulador e Atalhos na Inbox
     await expect(page.getByRole('heading', { level: 2, name: 'Bruno Lima' })).toBeVisible();
 
     // Dispara do catálogo
+    if (isMobile) await page.getByLabel('Abrir ferramentas de envio').click();
     await page.getByRole('button', { name: 'Enviar do catálogo' }).click();
     await expect(page.getByRole('region', { name: 'Catálogo para envio rápido' })).toBeVisible();
     await page.getByRole('region', { name: 'Catálogo para envio rápido' }).getByRole('button', { name: /Vestido Midi Linho/ }).click();
     await expect(page.getByRole('region', { name: 'Catálogo para envio rápido' })).toHaveCount(0);
 
     // Dispara áudio estratégico
+    if (isMobile) await page.getByLabel('Abrir ferramentas de envio').click();
     await page.getByRole('button', { name: 'Enviar áudio estratégico' }).click();
     await expect(page.getByRole('region', { name: 'Áudios estratégicos para envio rápido' })).toBeVisible();
     await page
@@ -140,6 +144,7 @@ test.describe('Fase 6 — Catálogo & PIX, Áudios, Simulador e Atalhos na Inbox
     await expect(page.getByRole('region', { name: 'Áudios estratégicos para envio rápido' })).toHaveCount(0);
 
     // Dispara cobrança PIX
+    if (isMobile) await page.getByLabel('Abrir ferramentas de envio').click();
     await page.getByRole('button', { name: 'Enviar PIX' }).click();
     const popPix = page.getByRole('region', { name: 'Envio rápido de cobrança PIX' });
     await expect(popPix).toBeVisible();

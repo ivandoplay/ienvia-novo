@@ -22,7 +22,9 @@ test.describe('Visão geral', () => {
     const funil = page.getByRole('region', { name: 'Funil de conversão' }).getByRole('listitem');
     await expect(funil).toHaveText([/Novas\s*4/, /Com a IA\s*7/, /Passadas pela IA\s*3/, /Com você\s*2/, /Aguardando o cliente\s*1/, /Resolvidas\s*5/]);
 
-    await expect(page.locator('.topbar .status-pill')).toHaveText('2/3 chips');
+    // O pill tem duas versões do texto (longa na tela; curta, só para leitor de tela). Conferir a
+    // versão visível evita que o texto escondido seja lido junto.
+    await expect(page.locator('.topbar .status-pill .status-pill-texto')).toHaveText('2/3 chips');
   });
 
   test('"Esperando você" abre a Inbox já filtrada nas conversas que esperam resposta', async ({ page }) => {
@@ -42,7 +44,7 @@ test.describe('Visão geral', () => {
     await expect(page.getByRole('link', { name: /^0\s*Esperando você/ })).toBeVisible();
     await expect(page.getByRole('link', { name: /^0\s*Contatos/ })).toBeVisible();
     await expect(page.getByRole('link', { name: /^Desligada\s*IA respondendo\s*atendimento automático$/ })).toBeVisible();
-    await expect(page.locator('.topbar .status-pill')).toHaveText('Nenhum chip');
+    await expect(page.locator('.topbar .status-pill .status-pill-texto')).toHaveText('Nenhum chip');
     await expect(page.getByText('Sem conversas no funil ainda')).toBeVisible();
   });
 

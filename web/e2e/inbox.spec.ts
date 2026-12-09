@@ -309,7 +309,8 @@ test.describe('Inbox — conversa aberta', () => {
 
     const botao = page.getByRole('button', { name: 'Contato', exact: true });
     if (isMobile) {
-      await botao.click();
+      await page.getByRole('button', { name: 'Mais', exact: true }).click();
+      await page.getByRole('button', { name: 'Dados do contato', exact: true }).click();
       const janela = page.getByRole('dialog', { name: 'Dados do contato' });
       await expect(janela).toContainText('+55 (85) 98888-0002');
       await expect(janela).toContainText('Vendas (conectado)');
@@ -331,7 +332,9 @@ test.describe('Inbox — conversa aberta', () => {
     test.skip(isMobile, 'A coluna do contato só fica ao lado no computador.');
     await abrirInbox(page, 'inbox', `/inbox?c=${CONVERSAS_DA_INBOX.semNome}`);
     await expect(page.getByRole('heading', { level: 2, name: SEM_NOME })).toBeVisible();
-    await expect(page.getByRole('complementary', { name: 'Dados do contato' })).toContainText('Este contato ainda não tem nome.');
+    // No computador a coluna lateral fica recolhida; a ficha abre pela janela "Dados do contato".
+    await page.getByRole('button', { name: 'Contato', exact: true }).click();
+    await expect(page.getByRole('dialog', { name: 'Dados do contato' })).toContainText('Este contato ainda não tem nome.');
   });
 
   test('uma mensagem nova do cliente entra na conversa aberta sozinha e já fica como lida', async ({ page, request, isMobile }) => {
@@ -538,7 +541,10 @@ test.describe('Inbox — resolver e reabrir', () => {
     await abrirInbox(page);
     await abrirConversa(page, /Ana Souza/, 'Ana Souza');
 
-    await page.getByRole('button', { name: 'Resolver', exact: true }).click();
+    if (isMobile) {
+      await page.getByRole('button', { name: 'Mais', exact: true }).click();
+      await page.getByRole('button', { name: 'Resolver conversa', exact: true }).click();
+    } else await page.getByRole('button', { name: 'Resolver', exact: true }).click();
     await expect(etapaNoTopo(page)).toHaveText('Resolvida');
     await expect(conversaCom(page, 'Ana Souza')).toContainText('Esta conversa está resolvida. Para responder, reabra a conversa.');
     await expect(campoDeMensagem(page)).toHaveCount(0);
@@ -680,6 +686,7 @@ test.describe('Inbox — arquivos (fotos, áudios, vídeos, documentos e figurin
     await abrirInbox(page, 'inbox', `/inbox?c=${CONVERSAS_DA_INBOX.helena}`);
     const foto = fotoDeExemplo({ tom: 'tarde', largura: 640, altura: 480 });
 
+    if (isMobile) await page.getByLabel('Abrir ferramentas de envio').click();
     await expect(page.getByRole('button', { name: 'Anexar arquivo' })).toBeVisible();
     await anexar(page, 'Promoção de verão.png', 'image/png', foto);
 
@@ -1166,7 +1173,8 @@ test.describe('Inbox — acessibilidade', () => {
   test('janela com os dados do contato', async ({ page, isMobile }) => {
     test.skip(!isMobile, 'No computador os dados do contato ficam ao lado, não numa janela.');
     await abrirInbox(page, 'inbox', `/inbox?c=${CONVERSAS_DA_INBOX.bruno}`);
-    await page.getByRole('button', { name: 'Contato', exact: true }).click();
+    await page.getByRole('button', { name: 'Mais', exact: true }).click();
+    await page.getByRole('button', { name: 'Dados do contato', exact: true }).click();
     await expect(page.getByRole('dialog', { name: 'Dados do contato' })).toBeVisible();
     expect(await problemasGraves(page)).toEqual([]);
   });

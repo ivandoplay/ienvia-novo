@@ -12,8 +12,22 @@ async function abrirInbox(page: Page, caminho = '/inbox') {
   await expect(page).toHaveTitle('Inbox · Ienvia');
 }
 
-const abaCrm = (page: Page, nome: string) =>
-  page.getByRole('navigation', { name: 'Modos do CRM' }).getByRole('link', { name: nome });
+/**
+ * No celular as abas do CRM moram na cortina "CRM e ferramentas", que nasce fechada (aberta, ela cobre a
+ * lista). No computador o resumo nem aparece na tela e este passo não faz nada.
+ */
+async function abrirMenuDoCrm(page: Page) {
+  const resumo = page.locator('.inbox-crm-completo > summary');
+  if (!(await resumo.isVisible())) return;
+  const caixa = page.locator('details.inbox-crm-completo');
+  if (!(await caixa.evaluate((el: HTMLDetailsElement) => el.open))) await resumo.click();
+  await expect(page.getByRole('navigation', { name: 'Modos do CRM' })).toBeVisible();
+}
+
+async function abaCrm(page: Page, nome: string) {
+  await abrirMenuDoCrm(page);
+  await page.getByRole('navigation', { name: 'Modos do CRM' }).getByRole('link', { name: nome }).click();
+}
 
 test.beforeEach(async ({ request }) => {
   await request.post(`${SUPABASE}/controle/reiniciar-inbox`);
@@ -29,7 +43,7 @@ test.describe('CRM da Inbox — Desktop', () => {
     await abrirInbox(page);
 
     // 1. Vai para Contatos e cria um contato manual
-    await abaCrm(page, 'Contatos').click();
+    await abaCrm(page, 'Contatos');
     await expect(page).toHaveURL(/aba=contatos/);
     await expect(page.getByRole('region', { name: 'Agenda de contatos' })).toBeVisible();
 
@@ -51,7 +65,9 @@ test.describe('CRM da Inbox — Desktop', () => {
     await expect(page.getByRole('region', { name: 'Conversa com Mariana Costa' })).toBeVisible();
 
     // 3. No cartão CRM lateral: define valor R$ 1.500,00, move etapa para Proposta e cria nota interna
-    const cartao = page.getByRole('complementary', { name: 'Dados do contato' });
+    // No computador o cartão lateral fica recolhido; a ficha abre pela janela "Dados do contato".
+    await page.getByRole('button', { name: 'Contato', exact: true }).click();
+    const cartao = page.getByRole('dialog', { name: 'Dados do contato' });
     const campoValor = cartao.getByLabel('Valor (R$)');
     await campoValor.fill('1500,00');
     await campoValor.blur();
@@ -61,9 +77,11 @@ test.describe('CRM da Inbox — Desktop', () => {
     await cartao.getByPlaceholder('Escreva uma anotação interna...').fill('Cliente pediu orçamento atualizado até sexta.');
     await cartao.getByRole('button', { name: 'Salvar nota' }).click();
     await expect(cartao.getByText('Cliente pediu orçamento atualizado até sexta.')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(cartao).toBeHidden();
 
     // 4. Vai para o Kanban e confirma o card na coluna Proposta com valor
-    await abaCrm(page, 'Kanban').click();
+    await abaCrm(page, 'Kanban');
     await expect(page).toHaveURL(/aba=kanban/);
     const colunaProposta = page.locator('[data-crm-stage="proposta"]');
     await expect(colunaProposta).toContainText('Mariana Costa');
@@ -89,8 +107,9 @@ test.describe('CRM da Inbox — Desktop', () => {
     await expect(dlgCat.getByText('/pix')).toBeVisible();
     await dlgCat.getByRole('button', { name: 'Fechar' }).click();
 
-    // 3. Anexa VIP na Ana pelo cartão CRM
-    const cartao = page.getByRole('complementary', { name: 'Dados do contato' });
+    // 3. Anexa VIP na Ana pela ficha do contato (janela no computador; botão "Contato" no celular)
+    await page.getByRole('button', { name: 'Contato', exact: true }).click();
+    const cartao = page.getByRole('dialog', { name: 'Dados do contato' });
     await cartao.getByRole('button', { name: 'VIP' }).click();
     await expect(page.locator('.inbox-item[aria-current="true"]')).toContainText('VIP');
 
@@ -100,7 +119,10 @@ test.describe('CRM da Inbox — Desktop', () => {
     await expect(page.locator('.inbox-item')).toContainText('Ana');
     await page.getByLabel('Filtrar por etiqueta').selectOption('');
 
-    // 5. Usa atalho /pix no campo de mensagem
+    // 5. Usa atalho /pix no campo de mensagem. A ficha aberta bloqueia a conversa; fechar primeiro
+    // (Escape) é o gesto real de quem volta a digitar.
+    await page.keyboard.press('Escape');
+    await expect(cartao).toBeHidden();
     const campo = page.getByLabel('Mensagem', { exact: true });
     await campo.fill('/pix');
     await page.getByRole('option', { name: /\/pix/i }).click();
@@ -120,10 +142,13 @@ test.describe('CRM da Inbox — Desktop', () => {
     await faixaAgenda.getByRole('button', { name: 'Cancelar' }).click();
     await expect(faixaAgenda).toBeHidden();
 
-    // 2. Ignorar IA no cartão lateral
-    const cartao = page.getByRole('complementary', { name: 'Dados do contato' });
+    // 2. Ignorar IA no cartão do contato (no computador ele abre pela janela; no celular, pelo botão)
+    await page.getByRole('button', { name: 'Contato', exact: true }).click();
+    const cartao = page.getByRole('dialog', { name: 'Dados do contato' });
     await cartao.getByRole('button', { name: 'Ignorar IA' }).click();
     await expect(cartao.getByRole('button', { name: 'IA ignorada' })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(cartao).toBeHidden();
 
     // 3. Seleção em massa: seleciona Ana e arquiva; abre filtro Arquivadas
     await page.getByRole('button', { name: 'Selecionar' }).click();
@@ -139,8 +164,10 @@ test.describe('CRM da Inbox — Desktop', () => {
     await buscaModal.getByRole('button', { name: /Bruno/i }).first().click();
     await expect(page.getByRole('region', { name: 'Conversa com Bruno' })).toBeVisible();
 
-    // 5. Apagar contato e conversa (exclusão real com confirmação)
-    await cartao.getByRole('button', { name: 'Apagar contato e conversa' }).click();
+    // 5. Apagar contato e conversa (exclusão real com confirmação), reabrindo a ficha do Bruno
+    await page.getByRole('button', { name: 'Contato', exact: true }).click();
+    const fichaDoBruno = page.getByRole('dialog', { name: 'Dados do contato' });
+    await fichaDoBruno.getByRole('button', { name: 'Apagar contato e conversa' }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Sim, apagar definitivamente' }).click();
     await expect(page).not.toHaveURL(new RegExp(CONVERSAS_DA_INBOX.bruno));
   });
@@ -148,7 +175,7 @@ test.describe('CRM da Inbox — Desktop', () => {
   test('acessibilidade WCAG sem violações nas abas Conversas, Contatos e Kanban', async ({ page }) => {
     await abrirInbox(page, `/inbox?c=${CONVERSAS_DA_INBOX.ana}`);
     for (const aba of ['Conversas', 'Contatos', 'Kanban']) {
-      await abaCrm(page, aba).click();
+      await abaCrm(page, aba);
       await page.waitForLoadState('networkidle');
       const relatorio = await new AxeBuilder({ page })
         .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
@@ -163,11 +190,9 @@ test.describe('CRM da Inbox — Mobile sem overflow horizontal ou vertical indev
   test.use({ viewport: { width: 390, height: 844 } });
 
   test('mobile mantém lista e conversa aberta dentro da viewport (scrollHeight - clientHeight <= 1)', async ({ page }) => {
-    await abrirInbox(page);
-    await expect(abaCrm(page, 'Contatos')).toBeVisible();
-
-    // Entra numa conversa: .inbox-crm-topo é ocultada para preservar a altura exata da conversa no mobile
-    await page.goto(`/inbox?c=${CONVERSAS_DA_INBOX.ana}`);
+    // Mesmo caminho dos outros testes (login pelo helper); em mobile a lista fica escondida
+    // dentro da conversa, e o objetivo aqui é a conversa não transbordar a tela.
+    await abrirInbox(page, `/inbox?c=${CONVERSAS_DA_INBOX.ana}`);
     await expect(page.getByRole('region', { name: 'Conversa com Ana' })).toBeVisible();
 
     const metricas = await page.evaluate(() => {
@@ -180,8 +205,10 @@ test.describe('CRM da Inbox — Mobile sem overflow horizontal ou vertical indev
     expect(metricas.transbordoVertical).toBeLessThanOrEqual(1);
     expect(metricas.transbordoHorizontal).toBeLessThanOrEqual(1);
 
-    // Abre o modal CRM do contato no mobile
-    await page.getByRole('button', { name: 'Contato' }).click();
+    // Abre a ficha do contato no celular: ela mora no menu "Mais" (o botão "Contato" do topo
+    // aparece em telas de 901–1180px, onde a coluna lateral também não cabe).
+    await page.getByRole('button', { name: 'Mais' }).click();
+    await page.getByRole('button', { name: 'Dados do contato' }).click();
     await expect(page.getByRole('dialog', { name: 'Dados do contato' })).toBeVisible();
   });
 });

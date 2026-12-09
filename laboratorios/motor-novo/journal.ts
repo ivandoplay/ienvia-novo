@@ -14,7 +14,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import type { FileHandle } from 'node:fs/promises';
-import { open, rename, stat, unlink, writeFile } from 'node:fs/promises';
+import { open, readdir, rename, stat, unlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 
@@ -37,6 +37,8 @@ export interface JournalEntry<Payload = unknown> {
 
 export interface SegmentInfo {
   file: string;
+  /** Posição de criação no journal; a ordem do replay não depende do relógio. */
+  ordinal: number;
   bytes: number;
   entries: number;
   firstTimestamp: number;
@@ -92,6 +94,14 @@ function generationFileName(generation: string): string {
   return `journal-${generation}-`;
 }
 
+const SEGMENT_RE = /^journal-([0-9a-f]{16})-\d+-\d+-[0-9a-f]{8}\.log$/;
+
+/** Um segmento só é aceito se o nome for gerado por este journal e pertencer à geração. */
+function isSegmentOfGeneration(file: string, generation: string): boolean {
+  if (!SEGMENT_RE.test(file)) return false;
+  return file.startsWith(generationFileName(generation));
+}
+
 function segmentFile(generation: string): string {
   const stamp = Date.now();
   const pid = process.pid;
@@ -143,7 +153,8 @@ function validManifest(value: unknown): value is Manifest {
   for (const segment of m.segments) {
     if (!segment || typeof segment !== 'object') return false;
     const s = segment as Partial<SegmentInfo>;
-    if (typeof s.file !== 'string') return false;
+    if (typeof s.file !== 'string' || !SEGMENT_RE.test(s.file) || s.file.includes('/') || s.file.includes('\\')) return false;
+    if (s.ordinal !== undefined && (typeof s.ordinal !== 'number' || !Number.isFinite(s.ordinal) || s.ordinal < 0)) return false;
     if (typeof s.bytes !== 'number' || !Number.isFinite(s.bytes) || s.bytes < 0) return false;
     if (typeof s.entries !== 'number' || !Number.isFinite(s.entries) || s.entries < 0) return false;
     if (typeof s.firstTimestamp !== 'number' || !Number.isFinite(s.firstTimestamp)) return false;
@@ -156,12 +167,15 @@ function readManifestSync(directory: string): Manifest | null {
   try {
     const value: unknown = JSON.parse(readFileSync(join(directory, MANIFEST_NAME), 'utf8'));
     if (!validManifest(value)) return null;
+    const segments = value.segments
+      .filter((s) => isSegmentOfGeneration(s.file, value.generation))
+      .map((s, index) => ({ ...s, ordinal: s.ordinal ?? index }));
     return {
       version: JOURNAL_VERSION,
       generation: value.generation,
-      segments: value.segments.map((s) => ({ ...s })),
-      totalBytes: value.segments.reduce((sum, s) => sum + s.bytes, 0),
-      totalEntries: value.segments.reduce((sum, s) => sum + s.entries, 0),
+      segments,
+      totalBytes: segments.reduce((sum, s) => sum + s.bytes, 0),
+      totalEntries: segments.reduce((sum, s) => sum + s.entries, 0),
     };
   } catch {
     return null;
@@ -204,7 +218,7 @@ async function replaceFile(tmp: string, target: string): Promise<void> {
 }
 
 /** Conta entradas válidas e bytes reais de um segmento durante a recuperação. */
-function scanSegmentSync(directory: string, file: string): SegmentInfo {
+function scanSegmentSync(directory: string, file: string): Omit<SegmentInfo, 'ordinal'> {
   const path = join(directory, file);
   const stats = statSync(path);
   let entries = 0;
@@ -234,17 +248,52 @@ function scanSegmentSync(directory: string, file: string): SegmentInfo {
 }
 
 function reconcileSync(directory: string, manifest: Manifest): Manifest {
-  const prefix = generationFileName(manifest.generation);
-  const files = readdirSync(directory).filter((name) => name.startsWith(prefix) && name.endsWith('.log'));
-  // A ordem persistida desempata segmentos criados no mesmo milissegundo.
-  // O nome contém sal aleatório e não representa ordem de captura.
-  const ordem = new Map(manifest.segments.map((segment, index) => [segment.file, index]));
-  files.sort((a, b) => (ordem.get(a) ?? Infinity) - (ordem.get(b) ?? Infinity));
-  const segments = files.map((file) => scanSegmentSync(directory, file));
-  segments.sort((a, b) => a.firstTimestamp - b.firstTimestamp);
+  const files = readdirSync(directory).filter((name) => isSegmentOfGeneration(name, manifest.generation));
+  // A ordem persistida (ordinal) é a fonte da verdade e não depende do relógio.
+  // Segmentos criados por outro processo entram no fim, na ordem do sistema de arquivos.
+  const ordem = new Map(manifest.segments.map((segment) => [segment.file, segment.ordinal]));
+  const conhecidos = manifest.segments.filter((segment) => files.includes(segment.file));
+  const novos = files.filter((file) => !ordem.has(file));
+  const segments: SegmentInfo[] = conhecidos.map((segment) => ({ ...scanSegmentSync(directory, segment.file), ordinal: segment.ordinal }));
+  let proximo = Math.max(-1, ...manifest.segments.map((s) => s.ordinal), -1) + 1;
+  for (const file of novos) segments.push({ ...scanSegmentSync(directory, file), ordinal: proximo++ });
+  segments.sort((a, b) => a.ordinal - b.ordinal);
   return {
     version: JOURNAL_VERSION,
     generation: manifest.generation,
+    segments,
+    totalBytes: segments.reduce((sum, s) => sum + s.bytes, 0),
+    totalEntries: segments.reduce((sum, s) => sum + s.entries, 0),
+  };
+}
+
+/**
+ * Manifesto ilegível (JSON quebrado, campos inválidos) NÃO apaga o histórico: procura no diretório
+ * os segmentos gerados por este journal e reconstrói o manifesto a partir deles. Se houver mais de
+ * uma geração, preserva a que tem registro mais recente; as demais ficam intactas no disco.
+ */
+function salvageFromDiskSync(directory: string): Manifest | null {
+  const porGeracao = new Map<string, { file: string; mtimeMs: number }[]>();
+  for (const name of readdirSync(directory)) {
+    const match = SEGMENT_RE.exec(name);
+    if (!match) continue;
+    const geracao = match[1]!;
+    const lista = porGeracao.get(geracao) ?? [];
+    lista.push({ file: name, mtimeMs: statSync(join(directory, name)).mtimeMs });
+    porGeracao.set(geracao, lista);
+  }
+  if (porGeracao.size === 0) return null;
+  let escolhida = '';
+  let maisRecente = -Infinity;
+  for (const [geracao, lista] of porGeracao) {
+    const ultimo = Math.max(...lista.map((item) => item.mtimeMs));
+    if (ultimo > maisRecente) { maisRecente = ultimo; escolhida = geracao; }
+  }
+  const arquivos = (porGeracao.get(escolhida) ?? []).sort((a, b) => a.mtimeMs - b.mtimeMs || a.file.localeCompare(b.file));
+  const segments = arquivos.map((item, index) => ({ ...scanSegmentSync(directory, item.file), ordinal: index }));
+  return {
+    version: JOURNAL_VERSION,
+    generation: escolhida,
     segments,
     totalBytes: segments.reduce((sum, s) => sum + s.bytes, 0),
     totalEntries: segments.reduce((sum, s) => sum + s.entries, 0),
@@ -255,6 +304,15 @@ function loadOrCreateManifestSync(directory: string): { manifest: Manifest; fres
   mkdirSync(directory, { recursive: true });
   const existing = readManifestSync(directory);
   if (existing) return { manifest: existing, fresh: false };
+
+  // Manifesto presente porém corrompido: reconstrói a partir dos segmentos, sem descartar dados.
+  if (existsSync(join(directory, MANIFEST_NAME))) {
+    const recuperado = salvageFromDiskSync(directory);
+    if (recuperado) {
+      writeManifestSync(directory, recuperado);
+      return { manifest: recuperado, fresh: false };
+    }
+  }
 
   const freshManifest: Manifest = {
     version: JOURNAL_VERSION,
@@ -284,9 +342,38 @@ function loadOrCreateManifestSync(directory: string): { manifest: Manifest; fres
     }
   }
 
-  // Manifesto presente porém corrompido: começa fresco e ignora a geração antiga.
+  // Sem manifesto: começa uma geração nova.
   writeManifestSync(directory, freshManifest);
   return { manifest: freshManifest, fresh: true };
+}
+
+const LOCK_NAME = '.journal.lock';
+const LOCK_STALE_MS = 15_000;
+const LOCK_WAIT_MS = 5_000;
+
+/** Trava curta entre processos no mesmo diretório; arquivo órfão de processo morto é descartado. */
+async function withJournalLock<T>(directory: string, task: () => Promise<T>): Promise<T> {
+  const lock = join(directory, LOCK_NAME);
+  const prazo = Date.now() + LOCK_WAIT_MS;
+  for (;;) {
+    try {
+      const fd = openSync(lock, 'wx');
+      try { writeFileSync(fd, `${process.pid}`, 'utf8'); } finally { closeSync(fd); }
+      break;
+    } catch (error) {
+      if (!isErrnoException(error) || error.code !== 'EEXIST') throw error;
+      try {
+        if (Date.now() - statSync(lock).mtimeMs > LOCK_STALE_MS) unlinkSync(lock);
+      } catch { /* outra instância liberou agora */ }
+      if (Date.now() > prazo) throw new Error('Journal: não foi possível obter a trava do manifesto.');
+      await new Promise((resolve) => setTimeout(resolve, 5 + Math.floor(Math.random() * 10)));
+    }
+  }
+  try {
+    return await task();
+  } finally {
+    try { unlinkSync(lock); } catch { /* já removida */ }
+  }
 }
 
 export class DurableJournal<Payload = unknown> {
@@ -330,9 +417,7 @@ export class DurableJournal<Payload = unknown> {
     handler: (entry: JournalEntry<Payload>) => Promise<void> | void,
   ): AsyncGenerator<JournalEntry<Payload>, void, void> {
     await this.chain;
-    const segments = [...this.manifest.segments].sort(
-      (a, b) => a.firstTimestamp - b.firstTimestamp,
-    );
+    const segments = [...this.manifest.segments].sort((a, b) => a.ordinal - b.ordinal);
     for (const segment of segments) {
       const path = join(this.directory, segment.file);
       const input = createReadStream(path, { encoding: 'utf8' });
@@ -408,7 +493,7 @@ export class DurableJournal<Payload = unknown> {
     };
     const line = serializeEntry(entry);
     const bytes = Buffer.byteLength(line, 'utf8');
-    if (this.manifest.totalBytes + bytes > this.maxTotalBytes) {
+    if (Number.isFinite(this.maxTotalBytes) && await this.diskBytesExceed(bytes)) {
       throw new Error('Journal atingiu o limite total; exporte/preserve o estado antes de continuar. Nenhum segmento foi apagado.');
     }
 
@@ -442,12 +527,30 @@ export class DurableJournal<Payload = unknown> {
     return id;
   }
 
+  /**
+   * Quota é conferida nos bytes realmente presentes no disco, não só no manifesto em memória.
+   * Sem isso, dois processos com manifestos defasados aceitavam juntos mais do que o limite.
+   */
+  private async diskBytesExceed(extraBytes: number): Promise<boolean> {
+    let total = extraBytes;
+    for (const name of await readdir(this.directory)) {
+      if (!isSegmentOfGeneration(name, this.manifest.generation)) continue;
+      try { total += (await stat(join(this.directory, name))).size; } catch { /* segmento removido agora */ }
+    }
+    return total > this.maxTotalBytes;
+  }
+
+  private nextOrdinal(): number {
+    return Math.max(-1, ...this.manifest.segments.map((s) => s.ordinal), -1) + 1;
+  }
+
   private async startSegment(firstTimestamp: number): Promise<void> {
     const file = segmentFile(this.manifest.generation);
     const handle = await open(join(this.directory, file), 'a');
     this.active = { file, handle, bytes: 0, entries: 0 };
     this.manifest.segments.push({
       file,
+      ordinal: this.nextOrdinal(),
       bytes: 0,
       entries: 0,
       firstTimestamp,
@@ -472,26 +575,44 @@ export class DurableJournal<Payload = unknown> {
     await active.handle.close();
   }
 
+  /**
+   * Grava o manifesto fundindo com o que já está no disco. Dois journals independentes no mesmo
+   * diretório deixam de sobrescrever um ao outro; a seção crítica é curta e protegida por um
+   * arquivo de trava com prazo (processo morto não trava o journal para sempre).
+   */
   private async flushManifest(): Promise<void> {
-    this.manifest.segments.sort((a, b) => a.firstTimestamp - b.firstTimestamp);
-    this.manifest.totalBytes = this.manifest.segments.reduce((sum, s) => sum + s.bytes, 0);
-    this.manifest.totalEntries = this.manifest.segments.reduce((sum, s) => sum + s.entries, 0);
-
+    this.manifest.segments.sort((a, b) => a.ordinal - b.ordinal);
     const target = join(this.directory, MANIFEST_NAME);
-    const tmp = `${target}.${process.pid}.${randomBytes(4).toString('hex')}.tmp`;
-    try {
-      await writeFile(tmp, JSON.stringify(this.manifest), 'utf8');
-      if (this.syncEnabled) {
-        const handle = await open(tmp, 'r+');
-        try { await handle.sync(); } finally { await handle.close(); }
+    await withJournalLock(this.directory, async () => {
+      const emDisco = readManifestSync(this.directory);
+      if (emDisco && emDisco.generation === this.manifest.generation) {
+        const meus = new Set(this.manifest.segments.map((s) => s.file));
+        for (const segment of emDisco.segments) {
+          if (!meus.has(segment.file)) this.manifest.segments.push(segment);
+        }
+        this.manifest.segments.sort((a, b) => a.ordinal - b.ordinal);
+        this.manifest.segments = this.manifest.segments.filter((s) =>
+          existsSync(join(this.directory, s.file)) || s.file === this.active?.file,
+        );
       }
-      await replaceFile(tmp, target);
-      if (this.syncEnabled) await this.syncDirectory();
-      this.dirty = 0;
-    } catch (error) {
-      try { await unlink(tmp); } catch { /* temporário já removido */ }
-      throw error;
-    }
+      this.manifest.totalBytes = this.manifest.segments.reduce((sum, s) => sum + s.bytes, 0);
+      this.manifest.totalEntries = this.manifest.segments.reduce((sum, s) => sum + s.entries, 0);
+
+      const tmp = `${target}.${process.pid}.${randomBytes(4).toString('hex')}.tmp`;
+      try {
+        await writeFile(tmp, JSON.stringify(this.manifest), 'utf8');
+        if (this.syncEnabled) {
+          const handle = await open(tmp, 'r+');
+          try { await handle.sync(); } finally { await handle.close(); }
+        }
+        await replaceFile(tmp, target);
+        if (this.syncEnabled) await this.syncDirectory();
+        this.dirty = 0;
+      } catch (error) {
+        try { await unlink(tmp); } catch { /* temporário já removido */ }
+        throw error;
+      }
+    });
   }
 
   private async syncDirectory(): Promise<void> {
@@ -526,12 +647,12 @@ export class DurableJournal<Payload = unknown> {
     while (this.manifest.totalBytes > this.maxBytes && this.manifest.segments.length > 1) {
       const candidate = [...this.manifest.segments]
         .filter((s) => s.file !== activeFile)
-        .sort((a, b) => a.firstTimestamp - b.firstTimestamp)[0];
+        .sort((a, b) => a.ordinal - b.ordinal)[0];
       if (!candidate) break;
       removedBytes += await this.removeSegment(candidate);
     }
 
-    this.manifest.segments.sort((a, b) => a.firstTimestamp - b.firstTimestamp);
+    this.manifest.segments.sort((a, b) => a.ordinal - b.ordinal);
     this.manifest.totalBytes = this.manifest.segments.reduce((sum, s) => sum + s.bytes, 0);
     this.manifest.totalEntries = this.manifest.segments.reduce((sum, s) => sum + s.entries, 0);
     await this.flushManifest();

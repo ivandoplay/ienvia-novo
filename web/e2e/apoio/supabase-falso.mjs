@@ -1467,6 +1467,45 @@ const recursosSimuladorDoBanco = criarRecursosESimuladorDoBanco({
   deposito,
 });
 
+/**
+ * A configuração de transcrição da empresa: a chave da Groq cifrada e se o Gemini pode entrar como reserva.
+ * Regras iguais às da tabela de verdade (supabase/migrations/20261119010000_audio_transcription_groq.sql):
+ * só o servidor do painel (chave do servidor) enxerga as linhas; a chave nunca vai inteira para a tela.
+ */
+async function tabelaDeTranscricao(req, res, params) {
+ const colunas = ['groq_ciphertext', 'gemini_fallback', 'updated_at'];
+ const projeto = (linha) => (linha ? Object.fromEntries(colunas.map((coluna) => [coluna, linha[coluna] ?? null])) : null);
+ const linhas = tabelas.workspace_transcription_settings;
+ if (req.method === 'POST') {
+  const corpo = await lerCorpo(req);
+  const itens = Array.isArray(corpo) ? corpo : [corpo];
+  for (const item of itens) {
+   if (!item || typeof item.workspace_id !== 'string') return responder(res, 400, { code: '23502', details: null, hint: null, message: 'null value in column "workspace_id"' });
+   if (item.groq_ciphertext !== null && item.groq_ciphertext !== undefined && !/^v1[.][A-Za-z0-9_-]{16}[.][A-Za-z0-9_-]{22}[.][A-Za-z0-9_-]+$/.test(String(item.groq_ciphertext))) {
+    return responder(res, 400, { code: '23514', details: null, hint: null, message: 'new row violates check constraint "transcription_ciphertext"' });
+   }
+   const existente = linhas.find((linha) => linha.workspace_id === item.workspace_id);
+   if (existente) Object.assign(existente, item);
+   else linhas.push({ gemini_fallback: false, ...item });
+  }
+  return responder(res, 201, itens.map((item) => projeto(linhas.find((linha) => linha.workspace_id === item.workspace_id))));
+ }
+ let encontradas = linhas.filter((linha) => {
+  for (const [coluna, expressao] of params) {
+   if (['select', 'on_conflict'].includes(coluna)) continue;
+   if (!passaNoFiltro(linha, coluna, expressao)) return false;
+  }
+  return true;
+ });
+ const querUmObjeto = String(req.headers.accept ?? '').includes('vnd.pgrst.object');
+ if (querUmObjeto) {
+  return encontradas.length === 1
+   ? responder(res, 200, projeto(encontradas[0]))
+   : responder(res, 406, { code: 'PGRST116', details: `The result contains ${encontradas.length} rows`, message: 'JSON object requested, multiple (or no) rows returned' });
+ }
+ return responder(res, 200, encontradas.map(projeto));
+}
+
 async function rotasDeDados(req, res, url) {
   const recurso = url.pathname.replace('/rest/v1/', '');
 
@@ -1479,6 +1518,13 @@ async function rotasDeDados(req, res, url) {
   if (req.method === 'POST' && recurso.startsWith('rpc/') && FUNCOES_SERVIDOR_FASE7.includes(recurso.slice(4))) {
     if (!ehOServidorDoPainel(req)) return responder(res, 403, { code: '42501', details: null, hint: null, message: 'permission denied for function' });
     return contasESuporteDoBanco.acoesDoServidor(res, recurso.slice(4), await lerCorpo(req));
+  }
+
+  // A configuração de transcrição (Groq + reserva Gemini) é acessada pelo servidor do painel, com a chave
+  // do servidor — como a tabela de verdade, que só o service_role enxerga.
+  if (recurso === 'workspace_transcription_settings') {
+    if (!ehOServidorDoPainel(req)) return responder(res, 403, { code: '42501', details: null, hint: null, message: 'permission denied for table workspace_transcription_settings' });
+    return await tabelaDeTranscricao(req, res, url.searchParams);
   }
 
   const usuario = usuarioDaRequisicao(req);

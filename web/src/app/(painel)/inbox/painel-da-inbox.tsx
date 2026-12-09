@@ -598,6 +598,18 @@ export function PainelDaInbox({
     });
   }, []);
 
+  // A cortina do CRM (o menu "CRM e ferramentas"): no celular ela nasce fechada.
+  const cortinaDoCrm = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    const caixa = cortinaDoCrm.current;
+    if (!caixa) return;
+    const tamanho = window.matchMedia('(max-width: 900px)');
+    const ajustar = () => { caixa.open = !tamanho.matches; };
+    ajustar();
+    tamanho.addEventListener('change', ajustar);
+    return () => tamanho.removeEventListener('change', ajustar);
+  }, [aba, conversaId]);
+
   const conversa = aberta?.conversa ?? null;
   const enderecoDaLista = enderecoDaInbox({ ...filtros, conversaId: null });
   const atualizarTela = useCallback(() => router.refresh(), [router]);
@@ -612,7 +624,12 @@ export function PainelDaInbox({
           <p>As conversas do WhatsApp dos seus chips, num lugar só.</p>
         </div>
 
-        <details className="inbox-crm-completo" open>
+        {/*
+          No celular a cortina nasce fechada: aberta, ela é uma camada por cima da lista e o primeiro toque
+          cairia nela em vez de na conversa. No computador o CSS a deixa sempre aberta (`display: contents`),
+          com o resumo fora da tela.
+        */}
+        <details className="inbox-crm-completo" open ref={cortinaDoCrm}>
           <summary>CRM e ferramentas <span>Conversas · Contatos · Kanban</span><Icone nome="seta" className="icon-15"/></summary>
           <div className="inbox-crm-topo" onClick={evento=>{if(window.matchMedia('(max-width: 900px)').matches&&(evento.target as HTMLElement).closest('button,a'))evento.currentTarget.closest('details')?.removeAttribute('open');}}>
 
@@ -2279,6 +2296,7 @@ function Conversa({
             etapa={etapa.texto}
             estadoDoChip={chipRemovido ? 'Removido' : estadoDoChip.texto}
             etiquetasDoWorkspace={etiquetasDoWorkspace}
+            escopoDosCampos="janela-"
             aoAtualizar={aoAtualizar}
             aoAbrirEtiquetas={() => {
               setContatoAberto(false);

@@ -104,6 +104,12 @@ test('carga: 5 journals independentes no mesmo diretório recuperam tudo', async
       const entradas = await coletar(verificador);
       assert.equal(entradas.length, escritores * porEscritor);
       assert.equal(new Set(entradas.map((e) => e.key)).size, escritores * porEscritor);
+      // Cada escritor grava em sequência: a ordem relativa dele precisa sobreviver mesmo com
+      // segmentos criados por processos diferentes e relógio empatado.
+      for (let w = 0; w < escritores; w += 1) {
+        const dele = entradas.filter((e) => e.payload.escritor === w).map((e) => e.payload.seq);
+        assert.deepEqual(dele, Array.from({ length: porEscritor }, (_, i) => i));
+      }
     } finally {
       await verificador.close();
     }

@@ -493,5 +493,8 @@ export function criarTabelas() {
     ],
     // As etiquetas da Empresa da Inbox (o CRM da Loja cria as dele pelos testes).
     crm_tags: [...inbox.crm_tags],
+    // Preferências de transcrição (Groq + reserva Gemini). Vazia: sem configuração, a transcrição usa a
+    // reserva Gemini da empresa, que é o comportamento preservado para as contas que já existiam.
+    workspace_transcription_settings: [],
   };
 }

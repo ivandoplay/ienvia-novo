@@ -50,6 +50,11 @@ async function adicionarChip(page: Page, apelido: string, funcao: keyof typeof F
 }
 
 const cartao = (page: Page, apelido: string) => page.getByRole('article', { name: apelido });
+/**
+ * O selo de estado do cabeçalho do cartão ("Conectado", "Desconectado"…).
+ * A mesma palavra também aparece na faixa de saúde do chip — por isso o selo é lido pelo lugar dele.
+ */
+const seloDeEstado = (page: Page, apelido: string) => cartao(page, apelido).locator('.chip-titulo .estado');
 
 test.describe('Instâncias', () => {
   test.beforeEach(async ({ request }) => {
@@ -78,7 +83,7 @@ test.describe('Instâncias', () => {
     await lerOQrCodeNoCelular(request);
 
     await expect(chip.getByText('Chip conectado!')).toBeVisible({ timeout: 15_000 });
-    await expect(chip.getByText('Conectado', { exact: true })).toBeVisible();
+    await expect(seloDeEstado(page, 'Comercial')).toHaveText('Conectado', { timeout: 15_000 });
     await expect(chip.getByText('+55 (85) 99999-0000')).toBeVisible();
     await expect(chip.getByRole('img')).toHaveCount(0);
     await expect(page.getByText(`1 de ${LIMITE_DE_CHIPS} chips em uso`)).toBeVisible();
@@ -111,7 +116,7 @@ test.describe('Instâncias', () => {
 
     await lerOQrCodeNoCelular(request);
     await expect(chip.getByText('Chip conectado!')).toBeVisible({ timeout: 15_000 });
-    await expect(chip.getByText('Conectado', { exact: true })).toBeVisible();
+    await expect(seloDeEstado(page, 'Suporte')).toHaveText('Conectado', { timeout: 15_000 });
   });
 
   test('muda o apelido e a função de um chip', async ({ page }) => {
@@ -136,11 +141,11 @@ test.describe('Instâncias', () => {
     await expect(await adicionarChip(page, 'Comercial')).toBeHidden();
     const chip = cartao(page, 'Comercial');
     await lerOQrCodeNoCelular(request);
-    await expect(chip.getByText('Conectado', { exact: true })).toBeVisible({ timeout: 15_000 });
+    await expect(seloDeEstado(page, 'Comercial')).toHaveText('Conectado', { timeout: 15_000 });
 
     await chip.getByRole('button', { name: 'Desconectar' }).click();
     await expect(chip.getByText('Chip desconectado.')).toBeVisible();
-    await expect(chip.getByText('Desconectado', { exact: true })).toBeVisible();
+    await expect(seloDeEstado(page, 'Comercial')).toHaveText('Desconectado');
     expect((await chipsNaEvolution(request))[0]?.estado).toBe('close');
 
     // Reconectar, cair direto na Evolution (logout antes da tela saber) e clicar em Desconectar na tela.
@@ -148,14 +153,14 @@ test.describe('Instâncias', () => {
     await chip.getByRole('button', { name: 'Gerar código' }).click();
     await expect(chip.getByText('ABCD-1234')).toBeVisible();
     await lerOQrCodeNoCelular(request);
-    await expect(chip.getByText('Conectado', { exact: true })).toBeVisible({ timeout: 15_000 });
+    await expect(seloDeEstado(page, 'Comercial')).toHaveText('Conectado', { timeout: 15_000 });
     const [naEvolution] = await chipsNaEvolution(request);
     await request.delete(`${EVOLUTION}/instance/logout/${naEvolution!.nome}`, {
       headers: { apikey: 'chave-da-evolution-de-teste' },
     });
     await chip.getByRole('button', { name: 'Desconectar' }).click();
     await expect(chip.getByText('Chip desconectado.')).toBeVisible();
-    await expect(chip.getByText('Desconectado', { exact: true })).toBeVisible();
+    await expect(seloDeEstado(page, 'Comercial')).toHaveText('Desconectado');
 
     await chip.getByRole('button', { name: 'Remover' }).click();
     const janela = page.getByRole('dialog', { name: 'Remover chip' });
@@ -216,7 +221,7 @@ test.describe('Instâncias', () => {
     await expect(page.getByText('Só o dono da conta pode adicionar, conectar ou remover chips.')).toBeVisible();
     await expect(cartao(page, 'Comercial').getByText('Motor local')).toBeVisible();
     await expect(cartao(page, 'Comercial').getByText('+55 (85) 99999-0001')).toBeVisible();
-    await expect(cartao(page, 'Promoções').getByText('Desconectado', { exact: true })).toBeVisible();
+    await expect(seloDeEstado(page, 'Promoções')).toHaveText('Desconectado');
     for (const nome of ['Adicionar chip', 'Editar', 'Remover', 'Gerar QR Code', 'Desconectar']) {
       await expect(page.getByRole('button', { name: nome })).toHaveCount(0);
     }

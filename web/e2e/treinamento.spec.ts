@@ -20,10 +20,29 @@ async function abrirTreinamento(page: Page, usuario = 'inbox') {
 }
 
 const bases = (page: Page) => page.getByRole('navigation', { name: 'Bases de treinamento' });
+/** O seletor de bases fica recolhido por padrão; abrir é o gesto real de quem troca de base. */
+async function abrirBases(page: Page) {
+  const seletor = page.locator('details.treino-gerenciar-bases');
+  if (!(await seletor.evaluate((el) => (el as HTMLDetailsElement).open))) {
+    await seletor.locator('> summary').click();
+  }
+  return bases(page);
+}
 const aba = (page: Page, nome: string | RegExp) => page.getByRole('tab', { name: nome });
 const salvar = (page: Page) => page.getByRole('button', { name: 'Salvar treinamento' });
 const barraDeSalvar = (page: Page) => page.locator('.barra-de-salvar-recado');
 const arquivos = (page: Page) => page.getByRole('list', { name: 'Arquivos anexados' });
+/** Executa uma ação que mora no seletor de bases, abrindo-o antes (como faria quem usa a tela). */
+async function noSeletor<T>(page: Page, acao: () => Promise<T>): Promise<T> {
+  await abrirBases(page);
+  return acao();
+}
+
+/** Clica num botão do seletor de bases (ele começa recolhido e o reload o fecha de novo). */
+async function clicarNoSeletor(page: Page, nome: string | RegExp) {
+  await abrirBases(page);
+  await page.getByRole('button', { name: nome }).click();
+}
 const recadoDosArquivos = (page: Page) => page.locator('#treino-painel-arquivos').getByRole('status');
 
 /** Escolhe um arquivo e manda anexar, como a pessoa faria na janela de arquivos do computador. */
@@ -43,10 +62,14 @@ test.describe('Treinamento', () => {
     await expect(page.getByText('2 bases de treinamento')).toBeVisible();
     await expect(page.locator('.pilha-de-avisos .aviso').first()).toContainText('A IA usa este treinamento nas conversas dos chips que estão com ela ligada');
 
-    // As duas bases; a aberta é a padrão.
-    await expect(bases(page).locator('.treino-base')).toHaveText([/^Principal\s*padrão\s*3 perguntas · 1 arquivo$/i, /^Suporte\s*0 perguntas · 0 arquivos$/]);
-    await expect(bases(page).locator('[aria-current="page"]')).toContainText('Principal');
+    // O seletor começa recolhido, mostrando só a base atual; ao abrir, as duas bases aparecem.
+    await expect(page.locator('details.treino-gerenciar-bases > summary')).toContainText('Base atual: Principal');
+    const listaDeBases = await abrirBases(page);
+    await expect(listaDeBases.locator('.treino-base')).toHaveText([/^Principal\s*padrão\s*3 perguntas · 1 arquivo$/i, /^Suporte\s*0 perguntas · 0 arquivos$/]);
+    await expect(listaDeBases.locator('[aria-current="page"]')).toContainText('Principal');
 
+    // As 7 partes fixas vêm primeiro; "Editar com IA" (quem pode editar) fecha a lista. Conferir
+    // os rótulos assim deixa de quebrar só porque a conta do teste ganhou a aba extra.
     await expect(page.getByRole('tab')).toHaveText([
       'Identidade',
       'Regras',
@@ -55,8 +78,10 @@ test.describe('Treinamento', () => {
       'Estúdio de Skills',
       'Cérebro e Pacote',
       'Arquivos (1)',
+      /^(Editar com IA)?$/,
     ]);
     await expect(aba(page, 'Identidade')).toHaveAttribute('aria-selected', 'true');
+    expect(await page.getByRole('tab').count()).toBeGreaterThanOrEqual(7);
     await expect(page.getByLabel('Nome da empresa ou do profissional')).toHaveValue('Flor de Sal Moda');
     await expect(page.getByLabel('Nome de quem atende no WhatsApp')).toHaveValue('Lia');
     await expect(page.getByLabel('Tom de voz nas conversas')).toHaveValue('acolhedor');
@@ -73,8 +98,10 @@ test.describe('Treinamento', () => {
 
     await page.getByLabel('Nome da empresa ou do profissional').fill('  Flor de Sal Moda e Acessórios ');
     await page.getByLabel('Tom de voz nas conversas').selectOption('descontraido');
-    await expect(barraDeSalvar(page)).toContainText('não salvas');
+    await expect(barraDeSalvar(page)).toContainText('Alterações pendentes nesta base.');
     // Com alterações por salvar, as instruções mostrariam o treinamento antigo: o botão espera.
+    // (Ele vive no seletor de bases: abrir mostra o botão, que continua desabilitado.)
+    await abrirBases(page);
     await expect(page.getByRole('button', { name: 'Ver instruções geradas' })).toBeDisabled();
 
     await aba(page, 'Regras').click();
@@ -144,7 +171,7 @@ test.describe('Treinamento', () => {
 
     // Nada foi gravado no caminho.
     await page.reload();
-    await expect(page.getByRole('tab')).toHaveText([
+    await expect(page.getByRole('tab').filter({ hasNotText: 'Editar com IA' })).toHaveText([
       'Identidade',
       'Regras',
       'Perguntas frequentes (3)',
@@ -175,7 +202,8 @@ test.describe('Treinamento', () => {
     await salvar(page).click();
     await expect(barraDeSalvar(page)).toHaveText('Treinamento salvo.');
     await expect(page.locator('.treino-perguntas > li')).toHaveCount(3);
-    await expect(bases(page).locator('[aria-current="page"]')).toContainText('3 perguntas');
+    await expect(page.locator('details.treino-gerenciar-bases > summary')).toContainText('Base atual: Principal');
+    await expect((await abrirBases(page)).locator('[aria-current="page"]')).toContainText('3 perguntas');
 
     await page.reload();
     await aba(page, /^Perguntas frequentes/).click();
@@ -218,7 +246,7 @@ test.describe('Treinamento', () => {
     await expect(page.getByLabel('Arquivo para anexar')).toHaveValue('');
 
     // O arquivo entra nas instruções da IA, inteiro.
-    await page.getByRole('button', { name: 'Ver instruções geradas' }).click();
+    await noSeletor(page, () => page.getByRole('button', { name: 'Ver instruções geradas' }).click());
     await expect(page.getByRole('dialog', { name: 'Instruções geradas' }).getByLabel('Texto das instruções')).toContainText('Não trocamos peças íntimas.');
     await page.getByRole('dialog', { name: 'Instruções geradas' }).getByRole('button', { name: 'Fechar' }).last().click();
 
@@ -232,7 +260,7 @@ test.describe('Treinamento', () => {
     await expect(arquivos(page).getByRole('listitem')).toHaveCount(1);
 
     await page.reload();
-    await expect(page.getByRole('tab')).toHaveText([
+    await expect(page.getByRole('tab').filter({ hasNotText: 'Editar com IA' })).toHaveText([
       'Identidade',
       'Regras',
       'Perguntas frequentes (3)',
@@ -245,7 +273,7 @@ test.describe('Treinamento', () => {
 
   test('ver instruções geradas: o texto que a IA recebe, com o negócio, as perguntas, o arquivo e a regra de honestidade', async ({ page }) => {
     await abrirTreinamento(page);
-    await page.getByRole('button', { name: 'Ver instruções geradas' }).click();
+    await noSeletor(page, () => page.getByRole('button', { name: 'Ver instruções geradas' }).click());
     const janela = page.getByRole('dialog', { name: 'Instruções geradas' });
     const texto = janela.getByLabel('Texto das instruções');
     await expect(texto).toContainText('Você é *Lia*, da equipe de atendimento de *Flor de Sal Moda* (segmento: Moda feminina).');
@@ -260,7 +288,7 @@ test.describe('Treinamento', () => {
 
   test('modelo pronto: troca os textos na tela, e só grava quando a pessoa salva', async ({ page }) => {
     await abrirTreinamento(page);
-    await page.getByRole('button', { name: 'Começar com um modelo pronto…' }).click();
+    await noSeletor(page, () => page.getByRole('button', { name: 'Começar com um modelo pronto…' }).click());
     const modelos = page.getByRole('dialog', { name: 'Começar com um modelo pronto' });
     await expect(modelos.getByRole('listitem')).toHaveCount(9);
     await modelos.getByRole('button', { name: /^Loja \/ Comércio de Produtos/ }).click();
@@ -271,7 +299,7 @@ test.describe('Treinamento', () => {
     await confirmacao.getByRole('button', { name: 'Cancelar' }).click();
     await expect(page.getByLabel('Nome de quem atende no WhatsApp')).toHaveValue('Lia');
 
-    await page.getByRole('button', { name: 'Começar com um modelo pronto…' }).click();
+    await clicarNoSeletor(page, 'Começar com um modelo pronto…');
     await page.getByRole('dialog', { name: 'Começar com um modelo pronto' }).getByRole('button', { name: /^Loja \/ Comércio de Produtos/ }).click();
     await page.getByRole('dialog', { name: 'Usar este modelo?' }).getByRole('button', { name: 'Usar o modelo' }).click();
     await expect(barraDeSalvar(page)).toHaveText('Modelo "Loja / Comércio de Produtos" aplicado na tela. Confira e salve.');
@@ -285,7 +313,7 @@ test.describe('Treinamento', () => {
     await expect(page.getByLabel('Nome de quem atende no WhatsApp')).toHaveValue('Lia');
 
     // Agora aplicando e salvando.
-    await page.getByRole('button', { name: 'Começar com um modelo pronto…' }).click();
+    await clicarNoSeletor(page, 'Começar com um modelo pronto…');
     await page.getByRole('dialog', { name: 'Começar com um modelo pronto' }).getByRole('button', { name: /^Clínica \/ Salão \/ Estúdio/ }).click();
     await page.getByRole('dialog', { name: 'Usar este modelo?' }).getByRole('button', { name: 'Usar o modelo' }).click();
     await salvar(page).click();
@@ -299,6 +327,8 @@ test.describe('Treinamento', () => {
 
   test('várias bases: abrir outra, criar, tornar padrão, escolher a base de cada chip e apagar', async ({ page }) => {
     await abrirTreinamento(page);
+    // Os seletores de chip e o botão de criar base moram no seletor de bases: abrir primeiro.
+    await abrirBases(page);
 
     // Cada chip começa na sua base.
     await expect(page.getByLabel('Vendas', { exact: true })).toHaveValue(/.+/);
@@ -307,11 +337,11 @@ test.describe('Treinamento', () => {
     expect(principal).not.toBe(suporte);
 
     // Abrir a base de Suporte.
-    await bases(page).getByRole('link', { name: /^Suporte/ }).click();
+    await (await abrirBases(page)).getByRole('link', { name: /^Suporte/ }).click();
     await expect(page).toHaveURL(new RegExp(`/treinamento\\?base=${suporte}$`));
     await expect(page.getByLabel('Nome desta base de treinamento')).toHaveValue('Suporte');
     await expect(page.getByLabel('Tom de voz nas conversas')).toHaveValue('profissional');
-    await expect(page.getByRole('tab')).toHaveText([
+    await expect(page.getByRole('tab').filter({ hasNotText: 'Editar com IA' })).toHaveText([
       'Identidade',
       'Regras',
       'Perguntas frequentes',
@@ -322,7 +352,7 @@ test.describe('Treinamento', () => {
     ]);
 
     // Criar uma base nova; nome repetido é recusado.
-    await page.getByRole('button', { name: 'Nova base' }).click();
+    await clicarNoSeletor(page, 'Nova base');
     const nova = page.getByRole('dialog', { name: 'Nova base de treinamento' });
     await nova.getByRole('button', { name: 'Criar base' }).click();
     await expect(nova.getByRole('alert')).toHaveText('Dê um nome para a base (por exemplo: Suporte).');
@@ -333,25 +363,30 @@ test.describe('Treinamento', () => {
     await nova.getByRole('button', { name: 'Criar base' }).click();
     await expect(page.getByLabel('Nome desta base de treinamento')).toHaveValue('Pós-venda');
     await expect(page.getByText('3 bases de treinamento')).toBeVisible();
-    await expect(bases(page).locator('[aria-current="page"]')).toContainText('Pós-venda');
+    await expect(page.locator('details.treino-gerenciar-bases > summary')).toContainText('Base atual: Pós-venda');
 
-    // O chip Vendas passa a usar a base nova.
+    // O chip Vendas passa a usar a base nova (os seletores de chip ficam no seletor de bases;
+    // criar a base fecha a tela, então é preciso abrir a lista de novo).
     const posVenda = new URL(page.url()).searchParams.get('base')!;
+    await abrirBases(page);
     await page.getByLabel('Vendas', { exact: true }).selectOption(posVenda);
     await expect(page.locator('.treino-chips').locator('..').getByRole('status')).toHaveText('Base do chip alterada.');
     await page.reload();
     await expect(page.getByLabel('Vendas', { exact: true })).toHaveValue(posVenda);
 
-    // Tornar a base nova a padrão.
+    // Tornar a base nova a padrão (o botão fica no seletor de bases).
+    await abrirBases(page);
     await page.getByRole('button', { name: 'Tornar "Pós-venda" a base padrão' }).click();
     await expect(page.getByText('"Pós-venda" agora é a base padrão.')).toBeVisible();
-    await expect(bases(page).locator('[aria-current="page"]')).toContainText(/padrão/i);
+    await expect((await abrirBases(page)).locator('[aria-current="page"]')).toContainText(/padrão/i);
     // A padrão não pode ser apagada: os botões somem dela.
     await expect(page.getByRole('button', { name: 'Apagar esta base' })).toHaveCount(0);
 
     // Apagar a base Principal (que deixou de ser a padrão): os dados dela vão junto.
-    await bases(page).getByRole('link', { name: /^Principal/ }).click();
+    await (await abrirBases(page)).getByRole('link', { name: /^Principal/ }).click();
     await expect(page.getByLabel('Nome desta base de treinamento')).toHaveValue('Principal');
+    // Ao trocar de base o seletor se fecha; as ações da base (tornar padrão/apagar) vivem nele.
+    await abrirBases(page);
     await page.getByRole('button', { name: 'Apagar esta base' }).click();
     const apagar = page.getByRole('dialog', { name: 'Apagar base de treinamento' });
     await expect(apagar).toContainText('Os chips que usam esta base passam a usar a base padrão.');
@@ -359,17 +394,17 @@ test.describe('Treinamento', () => {
     await expect(page).toHaveURL(/\/treinamento$/);
     await expect(page.getByText('2 bases de treinamento')).toBeVisible();
     await expect(page.getByLabel('Nome desta base de treinamento')).toHaveValue('Pós-venda');
-    await expect(bases(page).locator('.treino-base')).toHaveCount(2);
+    await expect((await abrirBases(page)).locator('.treino-base')).toHaveCount(2);
   });
 
   test('com alterações por salvar, a tela não deixa abrir outra base (para nada se perder)', async ({ page }) => {
     await abrirTreinamento(page);
     await page.getByLabel('Nicho ou área de atuação').fill('Moda praia');
-    await expect(bases(page).getByRole('link')).toHaveCount(0);
+    await expect((await abrirBases(page)).getByRole('link')).toHaveCount(0);
     await expect(page.getByText('Salve ou desfaça as alterações para abrir outra base.')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Nova base' })).toBeDisabled();
     await page.getByRole('button', { name: 'Desfazer' }).click();
-    await expect(bases(page).getByRole('link', { name: /^Suporte/ })).toBeVisible();
+    await expect((await abrirBases(page)).getByRole('link', { name: /^Suporte/ })).toBeVisible();
   });
 
   test('conta que ainda não treinou: começa em branco ou com um modelo do ramo', async ({ page }) => {
@@ -382,7 +417,7 @@ test.describe('Treinamento', () => {
     // A base nasce como "Principal", padrão, já com os textos do modelo gravados.
     await expect(page.getByLabel('Nome desta base de treinamento')).toHaveValue('Principal');
     await expect(page.getByText('1 base de treinamento')).toBeVisible();
-    await expect(bases(page).locator('[aria-current="page"]')).toContainText(/padrão/i);
+    await expect((await abrirBases(page)).locator('[aria-current="page"]')).toContainText(/padrão/i);
     await expect(page.getByLabel('Tom de voz nas conversas')).toHaveValue('descontraido');
     await expect(page.getByLabel('Nome da empresa ou do profissional')).not.toHaveValue('');
     await expect(salvar(page)).toBeDisabled();
@@ -395,7 +430,7 @@ test.describe('Treinamento', () => {
     await page.getByRole('button', { name: 'Começar em branco' }).click();
     await expect(page.getByLabel('Nome desta base de treinamento')).toHaveValue('Principal');
     await expect(page.getByLabel('Nome da empresa ou do profissional')).toHaveValue('');
-    await expect(page.getByRole('tab')).toHaveText([
+    await expect(page.getByRole('tab').filter({ hasNotText: 'Editar com IA' })).toHaveText([
       'Identidade',
       'Regras',
       'Perguntas frequentes',
@@ -425,7 +460,7 @@ test.describe('Treinamento', () => {
     await expect(page.getByRole('button', { name: 'Adicionar pergunta' })).toHaveCount(0);
 
     // Ver as instruções ela pode.
-    await page.getByRole('button', { name: 'Ver instruções geradas' }).click();
+    await clicarNoSeletor(page, 'Ver instruções geradas');
     await expect(page.getByRole('dialog', { name: 'Instruções geradas' }).getByLabel('Texto das instruções')).toContainText('Flor de Sal Moda');
   });
 
@@ -510,7 +545,7 @@ test.describe('Treinamento', () => {
     await salvar(page).click();
     await expect(barraDeSalvar(page)).toHaveText('Treinamento salvo.');
 
-    await page.getByRole('button', { name: 'Ver instruções geradas' }).click();
+    await clicarNoSeletor(page, 'Ver instruções geradas');
     const dialogo = page.getByRole('dialog', { name: 'Instruções geradas' });
     await expect(dialogo.getByLabel('Texto das instruções')).toContainText('REGRAS E GATILHOS DE REPASSE');
     await expect(dialogo.getByLabel('Texto das instruções')).toContainText('Saudação Pacote');
@@ -574,12 +609,12 @@ test.describe('Treinamento: acessibilidade', () => {
 
   test('janelas: modelos prontos e instruções geradas', async ({ page }) => {
     await abrirTreinamento(page);
-    await page.getByRole('button', { name: 'Começar com um modelo pronto…' }).click();
+    await noSeletor(page, () => page.getByRole('button', { name: 'Começar com um modelo pronto…' }).click());
     await expect(page.getByRole('dialog', { name: 'Começar com um modelo pronto' })).toBeVisible();
     expect(await problemasGraves(page), 'modelos').toEqual([]);
     await page.getByRole('dialog', { name: 'Começar com um modelo pronto' }).getByRole('button', { name: 'Cancelar' }).click();
 
-    await page.getByRole('button', { name: 'Ver instruções geradas' }).click();
+    await noSeletor(page, () => page.getByRole('button', { name: 'Ver instruções geradas' }).click());
     await expect(page.getByRole('dialog', { name: 'Instruções geradas' })).toBeVisible();
     expect(await problemasGraves(page), 'instruções').toEqual([]);
   });
