@@ -4,9 +4,13 @@ Este arquivo descreve o trabalho atual. Relatórios antigos não são prova do e
 
 Guia ampliado: [passagem para outra IA](PASSAGEM-PARA-OUTRA-IA.md). Texto de abertura: [prompt de retomada](PROMPT-DE-RETOMADA.md).
 
+## Supabase — migração de histórico aplicada
+
+A migração `20261128170000_history_recovery_lease.sql` foi aplicada ao projeto IENVIA-001 em transação e registrada em `supabase_migrations.schema_migrations`. As cinco funções de histórico foram verificadas com execução restrita a `service_role`, e banco e REST reportaram saúde após a alteração. Isso não valida recebimento de WhatsApp nem implantação da aplicação. As demais diferenças do histórico remoto não foram aplicadas em lote; precisam ser reconciliadas individualmente. Consulte o Git para saber o estado atual da `main` e branch. Nenhum deploy da aplicação foi feito nesta operação.
+
 ## Última passagem de código — referência `81073a6`
 
-O commit `81073a6` foi enviado à branch `chore/organizacao-workspace-e-motor-novo` de `ivandoplay/ienvia-novo`, sem merge em `main` nem deploy. O Git e o estado remoto devem ser novamente conferidos em cada sessão; não assumir que continuam iguais. A migração `20261128170000_history_recovery_lease.sql` está no código, mas não foi aplicada remotamente nesta passagem. Não iniciar deploy ou migração sem verificar autorização e dependências.
+O commit `81073a6` foi enviado à branch `chore/organizacao-workspace-e-motor-novo` de `ivandoplay/ienvia-novo`, sem merge em `main` nem deploy. O Git e o estado remoto devem ser novamente conferidos em cada sessão; não assumir que continuam iguais. Na passagem do commit `81073a6`, a migração ainda não havia sido aplicada; consulte a atualização acima para o estado posterior. Não iniciar deploy ou migração sem verificar autorização e dependências.
 
 Implementação local inclui reserva atômica para recuperação de histórico, melhorias do journal experimental, limites de entrada/mídia e ajustes da Inbox/IA e dos dublês de teste. A suíte completa de navegador com Webpack passou com **441 aprovados e 21 ignorados** (computador e celular); verificação de tipos e lint passaram. Rodada anterior: Vitest **1.208 testes em 76 arquivos**, testes de motor e tooling passaram. São resultados locais com dublês; não demonstram recebimento WhatsApp real, implantação ou estado atual do banco remoto. A falha de recebimento real e o arquivamento no aparelho continuam sem comprovação de resolução.
 
