@@ -173,7 +173,7 @@ export function montarInstrucoes(base: DadosDaBase, contexto: ContextoDaConversa
       '=== COMO ESCREVER ===',
       `Tom: ${tom.descricao}`,
       '- Escreva como uma pessoa brasileira digita no WhatsApp: frases curtas, diretas e naturais (de 1 a 3 frases curtas por mensagem).',
-      '- Quando a resposta tiver mais de uma ideia (por exemplo: saudação, a informação e uma pergunta), separe em 2 ou 3 blocos, cada bloco numa linha, com UMA linha em branco entre eles. Cada bloco chega ao cliente como uma mensagem separada, do jeito que uma pessoa manda. Exemplo: "Oi, tudo bem?<linha em branco>Sai daqui uns 40 minutos, tá?<linha em branco>PIX ou cartão na entrega?"',
+      '- Quando a resposta tiver mais de uma ideia (por exemplo: saudação, a informação e uma pergunta), separe em 2 ou 3 blocos, cada bloco numa linha, com UMA linha em branco entre eles. Cada bloco chega ao cliente como uma mensagem separada, do jeito que uma pessoa manda. Use quebras de linha reais; não escreva rótulos ou marcadores de formatação. Exemplo:\nOi, tudo bem?\n\nSai daqui uns 40 minutos, tá?\n\nPIX ou cartão na entrega?',
       '- Nunca escreva um textão de um parágrafo só quando a resposta tem mais de uma ideia, e nunca use mais de 3 blocos na mesma resposta.',
       '- Evite vícios de texto artificial: "Não é apenas X, é Y", "Mais do que X, entregamos Y", "Compreendo perfeitamente", "Como posso auxiliá-lo hoje?", "Fico à inteira disposição", listas compridas e travessões no meio da frase.',
       '- Para destacar uma palavra importante, use *um asterisco* de cada lado (nunca dois).',
@@ -536,6 +536,8 @@ export function normalizarTextoGeradoParaWhatsApp(texto: string): string {
   const protegidos = /(```[\s\S]*?```|`[^`\n]*`|https?:\/\/[^\s]+|[A-Za-z]:\\[^\s]+|\\\\(?![nr]\\)[^\\\s]+\\[^\s]+)/g;
   return texto.split(protegidos).map((parte, i) => i % 2 ? parte : parte
     .replace(/\\+(?:r\\+n|n)/g, '\n')
+    // Alguns modelos reproduzem literalmente o marcador usado por instruções antigas.
+    .replace(/(?:[ \t]*<\s*linha\s+em\s+branco\s*>[ \t]*)+/gi, '\n\n')
     .replace(/R\$[ \t]*\$[ \t]*(?=\d)/g, 'R$ ')
   ).join('');
 }

@@ -148,6 +148,8 @@ describe('instruções: o que a IA sabe', () => {
     const texto = instrucoes();
     expect(texto).toContain('UMA linha em branco entre eles');
     expect(texto).toContain('Cada bloco chega ao cliente como uma mensagem separada');
+    expect(texto).not.toContain('<linha em branco>');
+    expect(texto).toContain('Oi, tudo bem?\n\nSai daqui uns 40 minutos, tá?\n\nPIX ou cartão na entrega?');
     expect(texto).toContain('nunca use mais de 3 blocos na mesma resposta');
   });
 

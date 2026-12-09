@@ -1,10 +1,24 @@
 import { describe, expect, test } from 'vitest';
 import { lerResposta, normalizarTextoGeradoParaWhatsApp } from '@/lib/ia/instrucoes';
+import { dividirResposta } from '@/lib/atendente/regras';
 
 describe('texto gerado para WhatsApp: escapes literais e moeda', () => {
   test('reproduz o caso do print com nome e dois parágrafos', () => {
     expect(lerResposta(String.raw`Boa tarde, Jota Alisson!\n\nVocê lembra qual foi o modelo?`).texto)
       .toBe('Boa tarde, Jota Alisson!\n\nVocê lembra qual foi o modelo?');
+  });
+  test('reproduz os marcadores literais do print e os separa em balões reais', () => {
+    const resposta = lerResposta('Oi, Matheus! Gostou dos modelos.<linha em branco><linha em branco>Você lembra qual foi o modelo?').texto;
+    expect(resposta).toBe('Oi, Matheus! Gostou dos modelos.\n\nVocê lembra qual foi o modelo?');
+    expect(dividirResposta(resposta, true)).toEqual(['Oi, Matheus! Gostou dos modelos.', 'Você lembra qual foi o modelo?']);
+    expect(dividirResposta(resposta, false)).toEqual([resposta]);
+  });
+  test('normaliza variações de espaços e caixa sem modificar código ou URL', () => {
+    expect(lerResposta('Olá! < LINHA EM BRANCO > Tudo bem?').texto).toBe('Olá!\n\nTudo bem?');
+    expect(lerResposta('Código `<linha em branco>` e https://exemplo.invalid/<linha%20em%20branco>').texto)
+      .toBe('Código `<linha em branco>` e https://exemplo.invalid/<linha%20em%20branco>');
+    const normalizado = normalizarTextoGeradoParaWhatsApp('Oi<linha em branco><linha em branco>Como vai?');
+    expect(normalizarTextoGeradoParaWhatsApp(normalizado)).toBe(normalizado);
   });
   test('reproduz o preço duplicado e as quebras do outro print', () => {
     expect(lerResposta(String.raw`O *Bot* custa R$ $10.490.\n\nEle tem autonomia de 70 km.\n\nFicou alguma dúvida?`).texto)
