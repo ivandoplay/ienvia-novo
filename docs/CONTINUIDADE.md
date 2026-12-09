@@ -4,9 +4,17 @@ Este arquivo descreve o trabalho atual. Relatórios antigos não são prova do e
 
 Guia ampliado: [passagem para outra IA](PASSAGEM-PARA-OUTRA-IA.md). Texto de abertura: [prompt de retomada](PROMPT-DE-RETOMADA.md).
 
+## Reconciliação do Supabase — contatos e comparação de esquema
+
+A migração `20261128160000_contacts_directory_tag_filter.sql` foi aplicada e registrada em transação no projeto IENVIA-001; as assinaturas de 6 e 7 argumentos existem e ambas negam execução a `anon`, permitindo `authenticated`. A definição anterior de 6 argumentos foi guardada privadamente fora do Git. A migração de histórico `20261128170000` também consta no registro. Banco, API REST, autenticação e Storage reportaram saúde após a mudança.
+
+O esquema montado localmente com todas as migrações foi comparado com o remoto por `supabase/tests/impressao-digital.sql`: **10 de 11 categorias têm hash e contagem iguais** (colunas, funções, gatilhos, índices, permissões de coluna/função/tabela, políticas, restrições e RLS). Storage difere: o remoto possui um bucket adicional de outro projeto; não remover nem alterar. Testes locais de banco com Node 24: **418 passaram em 23 arquivos**. Essa comparação não prova execução histórica dos efeitos de dados das migrações, nem comportamento completo em produção.
+
+O histórico de migrações contém entradas remotas com timestamps distintos dos arquivos locais. Não foram executadas migrações antigas em lote nem fabricados registros de que foram executadas. **A divergência de histórico permanece**; antes de usar `supabase db push` ou fazer repair, auditar efeitos de dados e aliases por migração e preservar entradas de outros projetos. Não atualizar o retrato histórico versionado como se este fosse o mesmo prefixo: o teste usa explicitamente aquele marco. Sem deploy da aplicação nesta operação.
+
 ## Supabase — migração de histórico aplicada
 
-A migração `20261128170000_history_recovery_lease.sql` foi aplicada ao projeto IENVIA-001 em transação e registrada em `supabase_migrations.schema_migrations`. As cinco funções de histórico foram verificadas com execução restrita a `service_role`, e banco e REST reportaram saúde após a alteração. Isso não valida recebimento de WhatsApp nem implantação da aplicação. As demais diferenças do histórico remoto não foram aplicadas em lote; precisam ser reconciliadas individualmente. Consulte o Git para saber o estado atual da `main` e branch. Nenhum deploy da aplicação foi feito nesta operação.
+A migração `20261128170000_history_recovery_lease.sql` foi aplicada ao projeto IENVIA-001 em transação e registrada em `supabase_migrations.schema_migrations`. As cinco funções de histórico foram verificadas com execução restrita a `service_role`, e banco e REST reportaram saúde após a alteração. Isso não valida recebimento de WhatsApp nem implantação da aplicação. As demais diferenças do histórico remoto não foram aplicadas em lote; veja a atualização de reconciliação acima. Consulte o Git para saber o estado atual da `main` e branch. Nenhum deploy da aplicação foi feito nesta operação.
 
 ## Última passagem de código — referência `81073a6`
 

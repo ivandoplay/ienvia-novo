@@ -57,7 +57,7 @@ As páginas e ações têm padrões semelhantes, mas **não são todas iguais**.
 
 ### Receber, recuperar e enviar
 
-Para entrada Evolution, comece pelo webhook e pelo parser/processador; diferencie evento histórico de evento ao vivo e acompanhe a persistência, não apenas HTTP 200. A recuperação em `historico.ts` usa reserva e conclusão controladas pelo banco; a migração `20261128170000_history_recovery_lease.sql` define esse contrato. A reserva expira e só o proprietário válido conclui, evitando que outro worker sobrescreva o cursor. Teste concorrência, expiração e recomeço. Confirme que a migração está instalada no alvo **antes** de usar esse código remotamente.
+Para entrada Evolution, comece pelo webhook e pelo parser/processador; diferencie evento histórico de evento ao vivo e acompanhe a persistência, não apenas HTTP 200. A recuperação em `historico.ts` usa reserva e conclusão controladas pelo banco; a migração `20261128170000_history_recovery_lease.sql` define esse contrato. A reserva expira e só o proprietário válido conclui, evitando que outro worker sobrescreva o cursor. Teste concorrência, expiração e recomeço. A migração foi aplicada ao projeto documentado em continuidade; confirme que ela está instalada no alvo **antes** de usar esse código remotamente.
 
 No envio, verifique registro, chamada ao provedor, confirmação e estado persistido. Reconciliar um resultado incerto é diferente de reenviar. Para diagnóstico local, prefira dublês; não dispare cron genérico sobre produção para recuperar histórico, pois pode ter outros efeitos.
 
