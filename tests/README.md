@@ -51,6 +51,5 @@ Build alternativo: `npm run build -w web -- --webpack`. Isso não prova o build 
 Passar seletores/opções diretamente ao Playwright em web, não à raiz sem encaminhamento.
 
 O snapshot histórico é verificado no prefixo declarado em `ate_migracao`; novos contratos
-de migração e segurança são testados separadamente no esquema atual. Os E2E amplos
-ainda têm falhas de asserção/timeout pendentes.
+de migração e segurança são testados separadamente no esquema atual. A última rodada ampla registrada passou com 441 testes e 21 ignorados; consulte continuidade para a referência e execute novamente conforme a mudança.
 Resultados correntes estão em CONTINUIDADE; nenhuma suíte parcial autoriza publicação.

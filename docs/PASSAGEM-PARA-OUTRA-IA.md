@@ -1,3 +1,5 @@
+> **Nota de atualização:** esta passagem é histórica. Comece por [GUIA-PARA-IA.md](GUIA-PARA-IA.md) e pelo topo de [CONTINUIDADE.md](CONTINUIDADE.md); há journal experimental no laboratório, e os demais estados precisam de verificação atual.
+
 # Passagem de desenvolvimento — Ienvia
 
 > Leia este documento antes de executar qualquer comando com efeitos externos. O objetivo é continuar sem depender do chat, não repetir operações passadas.

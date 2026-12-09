@@ -1,3 +1,5 @@
+> **Entrada atual:** [GUIA-PARA-IA.md](GUIA-PARA-IA.md) e [CONTINUIDADE.md](CONTINUIDADE.md). Os números, versões e afirmações de produção abaixo são históricos; confirme no código e nos serviços antes de usar.
+
 > Guia técnico corrente: [ENGENHARIA.md](ENGENHARIA.md); estado e bloqueios: [CONTINUIDADE.md](CONTINUIDADE.md).
 
 # Ienvia — mapa para quem vai mexer (pessoa ou IA)

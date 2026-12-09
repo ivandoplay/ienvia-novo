@@ -4,7 +4,17 @@ Este arquivo descreve o trabalho atual. Relatórios antigos não são prova do e
 
 Guia ampliado: [passagem para outra IA](PASSAGEM-PARA-OUTRA-IA.md). Texto de abertura: [prompt de retomada](PROMPT-DE-RETOMADA.md).
 
-## Atualização de engenharia local (prevalece sobre os estados históricos abaixo)
+## Última passagem de código — referência `81073a6`
+
+O commit `81073a6` foi enviado à branch `chore/organizacao-workspace-e-motor-novo` de `ivandoplay/ienvia-novo`, sem merge em `main` nem deploy. O Git e o estado remoto devem ser novamente conferidos em cada sessão; não assumir que continuam iguais. A migração `20261128170000_history_recovery_lease.sql` está no código, mas não foi aplicada remotamente nesta passagem. Não iniciar deploy ou migração sem verificar autorização e dependências.
+
+Implementação local inclui reserva atômica para recuperação de histórico, melhorias do journal experimental, limites de entrada/mídia e ajustes da Inbox/IA e dos dublês de teste. A suíte completa de navegador com Webpack passou com **441 aprovados e 21 ignorados** (computador e celular); verificação de tipos e lint passaram. Rodada anterior: Vitest **1.208 testes em 76 arquivos**, testes de motor e tooling passaram. São resultados locais com dublês; não demonstram recebimento WhatsApp real, implantação ou estado atual do banco remoto. A falha de recebimento real e o arquivamento no aparelho continuam sem comprovação de resolução.
+
+O motor novo possui journal experimental, mas segue sem integração WhatsApp completa; partes mais abaixo que dizem que não existe journal descrevem uma fase anterior. Antes de qualquer alteração remota, conferir as migrações de fato instaladas, escopo e ordem; não presumir que esta seja a única pendente. O histórico abaixo contém ordens e números de rodadas anteriores, não instruções vigentes para operações externas.
+
+Guia de entrada: [GUIA-PARA-IA.md](GUIA-PARA-IA.md). Índice de testes: [tests/README.md](../tests/README.md).
+
+## Atualização de engenharia local anterior (contexto histórico)
 
 O usuário autorizou correções locais e commit, sem push/merge/deploy. Deploy na Vercel
 somente mediante novo pedido explícito. Referência anterior: `ba98ab4`. Preservar fora do

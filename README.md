@@ -3,7 +3,7 @@
 Atendimento inteligente e CRM para WhatsApp: vários chips, atendente de IA, caixa de entrada,
 campanhas e contas separadas por cliente.
 
-**Quem vai mexer no código (pessoa ou IA): comece por [docs/README.md](docs/README.md)** — é o índice que
+**Quem vai mexer no código (pessoa ou IA): comece por [AGENTS.md](AGENTS.md) e [docs/GUIA-PARA-IA.md](docs/GUIA-PARA-IA.md); depois consulte [docs/README.md](docs/README.md)** — é o índice que
 aponta as regras da casa, a infra, o banco, as telas e o motor, com os erros que já custaram tempo.
 
 Para saber **onde fica cada arquivo e o que cada função faz**, use
@@ -46,10 +46,10 @@ O motor existente está em `motor/`. O protótipo novo em `laboratorios/motor-no
 
 ## Rodar no seu computador
 
-Precisa do Node 22.12 ou mais novo (recomendado: 24).
+Precisa do Node 24.x (veja `.nvmrc` e `package.json`).
 
 ```bash
-npm install
+npm ci
 cp web/.env.example web/.env.local   # depois preencha o endereço e a chave pública do Supabase
 npm run dev                          # abre em http://localhost:3000
 ```
