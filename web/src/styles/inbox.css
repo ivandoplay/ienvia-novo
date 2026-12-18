@@ -2968,3 +2968,35 @@ dl.inbox-ia-recado {
   .inbox[data-aberta="sim"] .inbox-escrever-linha > button[type="submit"] { min-height: 44px; }
   .inbox[data-aberta="sim"] .inbox-busca-resultados { max-height: 180px; overflow: auto; }
 }
+
+/* Inbox: hierarquia e dimensões da navegação e da fila. */
+.inbox-lista-topo { gap: 10px; }
+.inbox-busca .campo { min-height: 40px; }
+.inbox-busca > .btn { min-width: 40px; min-height: 40px; }
+.inbox-filtro { min-height: 32px; transition: border-color 140ms ease, background 140ms ease, color 140ms ease; }
+.inbox-filtro:focus-visible, .inbox-crm-completo > summary:focus-visible { outline: 2px solid var(--accent-bright); outline-offset: 2px; }
+.inbox-lista-cabecalho { align-items: center; }
+.inbox-lista-cabecalho h2 { line-height: 1.35; }
+.inbox-item { gap: 11px; padding: 11px 12px 11px 10px; }
+.inbox-item-corpo { gap: 4px; }
+@media (max-width: 900px) {
+  .inbox[data-aberta='nao'] > .inbox-titulo > div:first-child p { display: none; }
+  .inbox[data-aberta='nao'] > .inbox-titulo { gap: 10px; margin-bottom: 12px; }
+  .inbox[data-aberta='nao'] > .inbox-titulo h1 { font-size: 23px; }
+  .inbox[data-aberta='nao'] .inbox-crm-completo > summary { border: 1px solid var(--border); border-radius: 10px; }
+  .inbox[data-aberta='nao'] .inbox-crm-completo > summary span { margin-left: auto; padding: 3px 7px; border-radius: 6px; background: var(--accent-soft); color: var(--accent-bright); font-weight: 650; }
+  .inbox[data-aberta='nao'] .inbox-lista-topo { gap: 8px; }
+  .inbox[data-aberta='nao'] .inbox-filtro { min-height: 36px; }
+  .inbox[data-aberta='nao'] .inbox-filtros-crm .campo,
+  .inbox[data-aberta='nao'] .inbox-ver-por-chip .campo { min-height: 40px; }
+  .inbox[data-aberta='nao'] .inbox-item { min-height: 72px; }
+}
+@media (prefers-reduced-motion: reduce) { .inbox-filtro { transition: none; } }
+.inbox-lista-cabecalho { flex-wrap: wrap; gap: 6px; padding-inline: 12px; }
+.inbox-lista-cabecalho h2 { white-space: nowrap; }
+.inbox-lista-cabecalho-dir { gap: 8px; }
+.inbox-lista-cabecalho-dir > span { white-space: nowrap; }
+@media (max-width: 350px) {
+  .inbox-lista-cabecalho { flex-wrap: wrap; }
+  .inbox-lista-cabecalho-dir { margin-left: auto; }
+}

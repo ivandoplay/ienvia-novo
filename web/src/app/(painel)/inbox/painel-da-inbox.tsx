@@ -630,7 +630,7 @@ export function PainelDaInbox({
           com o resumo fora da tela.
         */}
         <details className="inbox-crm-completo" open ref={cortinaDoCrm}>
-          <summary>CRM e ferramentas <span>Conversas · Contatos · Kanban</span><Icone nome="seta" className="icon-15"/></summary>
+          <summary>CRM e ferramentas <span>{ABAS_DO_CRM.find((item) => item.valor === aba)?.rotulo ?? 'Conversas'}</span><Icone nome="seta" className="icon-15"/></summary>
           <div className="inbox-crm-topo" onClick={evento=>{if(window.matchMedia('(max-width: 900px)').matches&&(evento.target as HTMLElement).closest('button,a'))evento.currentTarget.closest('details')?.removeAttribute('open');}}>
 
           <nav className="crm-abas" aria-label="Modos do CRM">

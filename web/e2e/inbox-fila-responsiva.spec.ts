@@ -1,0 +1,26 @@
+import {test,expect} from '@playwright/test';
+import {entrar} from './apoio/sessao';
+test('fila e navegação em tamanhos diferentes', async ({page,request},info)=>{
+ await request.post('http://127.0.0.1:54399/controle/reiniciar-inbox');
+ await entrar(page,'inbox');
+ const tamanhos=info.project.name==='celular'?[['celular',390,844],['estreito',320,740]] as const:[['desktop',1440,900],['notebook',1024,768]] as const;
+ for (const [,width,height] of tamanhos){
+  await page.setViewportSize({width,height});
+  await page.goto('/inbox');
+  await expect(page.getByRole('heading',{name:'Fila de atendimento'})).toBeVisible();
+  await expect(page.locator('.inbox-lista-cabecalho-dir > span')).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
+  if(width<=900){
+   const cortina=page.locator('.inbox-crm-completo');
+   await expect(cortina).not.toHaveAttribute('open','');
+   await cortina.locator('summary').click();
+   await expect(page.getByRole('navigation',{name:'Modos do CRM'})).toBeVisible();
+   await expect(page.getByRole('button',{name:'Nova conversa'})).toBeVisible();
+   await cortina.locator('summary').click();
+  }
+  await page.getByRole('link',{name:/Não lidas/}).click();
+  await expect(page.getByRole('link',{name:/Não lidas/})).toHaveAttribute('aria-current','true');
+  await page.getByRole('button',{name:'Selecionar',exact:true}).click();
+  await expect(page.getByRole('button',{name:'Concluir'})).toBeVisible();
+ }
+});
