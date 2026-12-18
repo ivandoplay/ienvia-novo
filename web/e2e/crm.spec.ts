@@ -12,6 +12,12 @@ async function abrirInbox(page: Page, caminho = '/inbox') {
   await expect(page).toHaveTitle('Inbox · Ienvia');
 }
 
+async function abrirFiltrosDaLista(page: Page) {
+  const detalhes = page.locator('.inbox-filtros-compactos');
+  const resumo = detalhes.locator(':scope > summary');
+  if (await resumo.isVisible() && !(await detalhes.evaluate((el: HTMLDetailsElement) => el.open))) await resumo.click();
+}
+
 /**
  * No celular as abas do CRM moram na cortina "CRM e ferramentas", que nasce fechada (aberta, ela cobre a
  * lista). No computador o resumo nem aparece na tela e este passo não faz nada.
@@ -112,15 +118,21 @@ test.describe('CRM da Inbox — Desktop', () => {
     const cartao = page.getByRole('dialog', { name: 'Dados do contato' });
     await cartao.getByRole('button', { name: 'VIP' }).click();
     await expect(page.locator('.inbox-item[aria-current="true"]')).toContainText('VIP');
+    // Fecha a ficha modal antes de abrir os filtros da coluna.
+    await page.keyboard.press('Escape');
+    await expect(cartao).toBeHidden();
 
     // 4. Filtra lista por etiqueta VIP
+    await abrirFiltrosDaLista(page);
     await page.getByLabel('Filtrar por etiqueta').selectOption({ label: 'VIP' });
     await expect(page.locator('.inbox-item')).toHaveCount(1);
     await expect(page.locator('.inbox-item')).toContainText('Ana');
+    await abrirFiltrosDaLista(page);
     await page.getByLabel('Filtrar por etiqueta').selectOption('');
 
-    // 5. Usa atalho /pix no campo de mensagem. A ficha aberta bloqueia a conversa; fechar primeiro
-    // (Escape) é o gesto real de quem volta a digitar.
+    // 5. Reabre a ficha e fecha com Escape antes de usar o atalho /pix no chat.
+    await page.getByRole('button', { name: 'Contato', exact: true }).click();
+    await expect(cartao).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(cartao).toBeHidden();
     const campo = page.getByLabel('Mensagem', { exact: true });
@@ -154,6 +166,7 @@ test.describe('CRM da Inbox — Desktop', () => {
     await page.getByRole('button', { name: 'Selecionar' }).click();
     await page.getByLabel('Selecionar Ana').check();
     await page.getByRole('region', { name: 'Ações em lote' }).getByRole('button', { name: 'Arquivar' }).click();
+    await abrirFiltrosDaLista(page);
     await page.getByRole('navigation', { name: 'Filtros das conversas' }).getByRole('link', { name: /^Arquivadas/ }).click();
     await expect(page.locator('.inbox-item-nome')).toContainText(['Ana']);
 

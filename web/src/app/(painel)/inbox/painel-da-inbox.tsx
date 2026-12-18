@@ -794,10 +794,19 @@ function ListaDeConversas({ lista, filtros, chips, etiquetas, conversaId, ehDono
   const idBusca = useId();
   const idChip = useId();
   const idTitulo = useId();
+  const idFiltrosCompactos = useId();
   const [exclusaoPendente, setExclusaoPendente] = useState<string[] | null>(null);
   const [confirmacaoExclusao, setConfirmacaoExclusao] = useState('');
   const [erroExclusao, setErroExclusao] = useState('');
   const [modoLote, setModoLote] = useState(false);
+  const [filtrosCompactosAbertos, setFiltrosCompactosAbertos] = useState(false);
+  useEffect(() => {
+    const larguraMobile = window.matchMedia('(max-width: 900px)');
+    const sincronizar = () => setFiltrosCompactosAbertos(larguraMobile.matches);
+    sincronizar();
+    larguraMobile.addEventListener('change', sincronizar);
+    return () => larguraMobile.removeEventListener('change', sincronizar);
+  }, []);
   const [selecionadas, setSelecionadas] = useState<string[]>([]);
   const [ocupadoLote, setOcupadoLote] = useState(false);
   /** Lembretes em lote: quando marcar (vazio = "tirar o lembrete", com o botão ao lado). */
@@ -823,6 +832,10 @@ function ListaDeConversas({ lista, filtros, chips, etiquetas, conversaId, ehDono
 
   const ir = (mudancas: Partial<FiltrosDaInbox>) =>
     enderecoDaInbox({ ...filtros, limite: null, conversaId, ...mudancas });
+
+  const fecharFiltrosSeDesktop = () => {
+    if (window.matchMedia('(min-width: 901px)').matches) setFiltrosCompactosAbertos(false);
+  };
 
   function buscar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
@@ -925,6 +938,8 @@ function ListaDeConversas({ lista, filtros, chips, etiquetas, conversaId, ehDono
           ? (lista.contagens?.arquivadas ?? null)
           : null;
   const proximo = lista.temMais ? proximoLimite(filtros.limite) : null;
+  const rotuloVisaoAtual = VISOES.find((visao) => visao.valor === filtros.visao)?.rotulo ?? 'Ativas';
+  const filtrosSecundariosAtivos = [filtros.chipId, filtros.etiquetaId, filtros.negocio].filter(Boolean).length;
 
   return (
     <section className="inbox-lista" aria-labelledby={idTitulo}>
@@ -945,114 +960,153 @@ function ListaDeConversas({ lista, filtros, chips, etiquetas, conversaId, ehDono
         </Dialogo>
       ) : null}
       <div className="inbox-lista-topo">
-        <form className="inbox-busca" role="search" action="/inbox" method="get" onSubmit={buscar}>
-          {filtros.visao !== 'ativas' ? <input type="hidden" name="ver" value={filtros.visao} /> : null}
-          {filtros.chipId ? <input type="hidden" name="chip" value={filtros.chipId} /> : null}
-          {filtros.etiquetaId ? <input type="hidden" name="etiqueta" value={filtros.etiquetaId} /> : null}
-          {filtros.negocio ? <input type="hidden" name="negocio" value={filtros.negocio} /> : null}
-          <label htmlFor={idBusca} className="so-leitor-de-tela">
-            Buscar conversa
-          </label>
-          <input
-            // Ao limpar a busca pelo endereço, o campo volta a ficar vazio.
-            key={filtros.busca ?? ''}
-            id={idBusca}
-            className="campo"
-            type="search"
-            name="busca"
-            defaultValue={filtros.busca ?? ''}
-            maxLength={BUSCA_MAXIMA}
-            placeholder="Buscar"
-            autoComplete="off"
-            enterKeyHint="search"
-          />
-          <button type="submit" className="btn btn-secondary btn-icon-only">
-            <Icone nome="busca" className="icon-15" />
-            <span className="so-leitor-de-tela">Buscar</span>
-          </button>
-        </form>
-
-        <nav className="inbox-filtros" aria-label="Filtros das conversas">
-          {VISOES.map((visao) => {
-            const ativo = !filtros.busca && filtros.visao === visao.valor;
-            const quantidade = contagem(visao.valor);
-            return (
-              <Link
-                key={visao.valor}
-                href={ir({ visao: visao.valor, busca: null })}
-                className={`inbox-filtro${ativo ? ' inbox-filtro--ativo' : ''}`}
-                aria-current={ativo ? 'true' : undefined}
-                prefetch={false}
-                scroll={false}
-              >
-                {visao.valor === 'esperando' ? <>Esperando<span className="inbox-filtro-voce"> você</span></> : visao.rotulo}
-                {quantidade ? <span className="inbox-filtro-numero">{quantidade > 99 ? '99+' : quantidade}</span> : null}
-              </Link>
-            );
-          })}
-        </nav>
-
-        {etiquetas.length > 0 || filtros.etiquetaId || filtros.negocio ? (
-          <div className="inbox-filtros-crm">
-            {etiquetas.length > 0 || filtros.etiquetaId ? (
-              <select
-                className="campo"
-                aria-label="Filtrar por etiqueta"
-                value={filtros.etiquetaId ?? ''}
-                onChange={(e) => router.push(ir({ etiquetaId: e.target.value || null }))}
-              >
-                <option value="">Todas etiquetas</option>
-                {etiquetas.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.nome}
-                  </option>
-                ))}
-              </select>
-            ) : null}
-            <select
+        <div className="inbox-barra-filtros">
+          <form className="inbox-busca" role="search" action="/inbox" method="get" onSubmit={buscar}>
+            {filtros.visao !== 'ativas' ? <input type="hidden" name="ver" value={filtros.visao} /> : null}
+            {filtros.chipId ? <input type="hidden" name="chip" value={filtros.chipId} /> : null}
+            {filtros.etiquetaId ? <input type="hidden" name="etiqueta" value={filtros.etiquetaId} /> : null}
+            {filtros.negocio ? <input type="hidden" name="negocio" value={filtros.negocio} /> : null}
+            <label htmlFor={idBusca} className="so-leitor-de-tela">
+              Buscar conversa
+            </label>
+            <input
+              // Ao limpar a busca pelo endereço, o campo volta a ficar vazio.
+              key={filtros.busca ?? ''}
+              id={idBusca}
               className="campo"
-              aria-label="Filtrar por negócio"
-              value={filtros.negocio ?? ''}
-              onChange={(e) => router.push(ir({ negocio: (e.target.value || null) as FiltroDeNegocio | null }))}
-            >
-              <option value="">Todos negócios</option>
-              <option value="open">Em negociação</option>
-              <option value="won">Ganhos</option>
-              <option value="lost">Perdidos</option>
-              <option value="with_value">Com valor R$</option>
-            </select>
-          </div>
-        ) : null}
+              type="search"
+              name="busca"
+              defaultValue={filtros.busca ?? ''}
+              maxLength={BUSCA_MAXIMA}
+              placeholder="Buscar"
+              autoComplete="off"
+              enterKeyHint="search"
+            />
+            <button type="submit" className="btn btn-secondary btn-icon-only">
+              <Icone nome="busca" className="icon-15" />
+              <span className="so-leitor-de-tela">Buscar</span>
+            </button>
+          </form>
 
-        {chips.length > 1 || filtros.chipId ? (
-          <div className="inbox-ver-por-chip">
-            <label htmlFor={idChip}>Ver por chip</label>
-            <select
-              id={idChip}
-              className="campo"
-              title={chipDoFiltro?.apelido ?? 'Todos os chips'}
-              value={filtros.chipId ?? ''}
-              onChange={(evento) => router.push(ir({ chipId: evento.target.value || null }))}
+          <details className="inbox-filtros-compactos" open={filtrosCompactosAbertos}>
+            <summary
+              onClick={(evento) => {
+                evento.preventDefault();
+                setFiltrosCompactosAbertos((abertos) => !abertos);
+              }}
+              aria-controls={idFiltrosCompactos}
+              aria-label={`Filtros da Inbox: ${filtros.busca ? 'Filtros' : rotuloVisaoAtual}${filtrosSecundariosAtivos ? `, ${filtrosSecundariosAtivos} filtros adicionais ativos` : ''}`}
             >
-              <option value="">Todos os chips</option>
-              {chipsAtivos.map((chip) => (
-                <option key={chip.id} value={chip.id}>
-                  {chip.apelido}
-                </option>
-              ))}
-              {chipsRemovidos.length > 0 ? (
-                <optgroup label="Chips removidos (histórico)">
-                  {chipsRemovidos.map((chip) => (
-                    <option key={chip.id} value={chip.id}>
-                      {chip.apelido}
-                    </option>
-                  ))}
-                </optgroup>
+              <span className="inbox-filtros-resumo-texto">{filtros.busca ? 'Filtros' : rotuloVisaoAtual}</span>
+              {filtrosSecundariosAtivos > 0 ? (
+                <span className="inbox-filtros-resumo-contador" aria-hidden="true">
+                  {filtrosSecundariosAtivos}
+                </span>
               ) : null}
-              {filtros.chipId && !chipDoFiltro ? <option value={filtros.chipId}>Chip desconhecido</option> : null}
-            </select>
-          </div>
-        ) : null}
+            </summary>
+            <div className="inbox-filtros-compactos-conteudo" id={idFiltrosCompactos}>
+              <nav className="inbox-filtros" aria-label="Filtros das conversas">
+                {VISOES.map((visao) => {
+                  const ativo = !filtros.busca && filtros.visao === visao.valor;
+                  const quantidade = contagem(visao.valor);
+                  return (
+                    <Link
+                      key={visao.valor}
+                      href={ir({ visao: visao.valor, busca: null })}
+                      className={`inbox-filtro${ativo ? ' inbox-filtro--ativo' : ''}`}
+                      aria-current={ativo ? 'true' : undefined}
+                      onClick={fecharFiltrosSeDesktop}
+                      prefetch={false}
+                      scroll={false}
+                    >
+                      {visao.valor === 'esperando' ? (
+                        <>
+                          Esperando<span className="inbox-filtro-voce"> você</span>
+                        </>
+                      ) : visao.rotulo}
+                      {quantidade ? (
+                        <span className="inbox-filtro-numero">{quantidade > 99 ? '99+' : quantidade}</span>
+                      ) : null}
+                    </Link>
+                  );
+                })}
+              </nav>
+
+              {etiquetas.length > 0 || filtros.etiquetaId || filtros.negocio ? (
+                <div className="inbox-filtros-crm">
+                  {etiquetas.length > 0 || filtros.etiquetaId ? (
+                    <select
+                      className="campo"
+                      aria-label="Filtrar por etiqueta"
+                      value={filtros.etiquetaId ?? ''}
+                      onChange={(evento) => {
+                        fecharFiltrosSeDesktop();
+                        router.push(ir({ etiquetaId: evento.target.value || null }));
+                      }}
+                    >
+                      <option value="">Todas etiquetas</option>
+                      {etiquetas.map((etiqueta) => (
+                        <option key={etiqueta.id} value={etiqueta.id}>
+                          {etiqueta.nome}
+                        </option>
+                      ))}
+                    </select>
+                  ) : null}
+                  <select
+                    className="campo"
+                    aria-label="Filtrar por negócio"
+                    value={filtros.negocio ?? ''}
+                    onChange={(evento) => {
+                      fecharFiltrosSeDesktop();
+                      router.push(ir({ negocio: (evento.target.value || null) as FiltroDeNegocio | null }));
+                    }}
+                  >
+                    <option value="">Todos negócios</option>
+                    <option value="open">Em negociação</option>
+                    <option value="won">Ganhos</option>
+                    <option value="lost">Perdidos</option>
+                    <option value="with_value">Com valor R$</option>
+                  </select>
+                </div>
+              ) : null}
+
+              {chips.length > 1 || filtros.chipId ? (
+                <div className="inbox-ver-por-chip">
+                  <label htmlFor={idChip}>Ver por chip</label>
+                  <select
+                    id={idChip}
+                    className="campo"
+                    title={chipDoFiltro?.apelido ?? 'Todos os chips'}
+                    value={filtros.chipId ?? ''}
+                    onChange={(evento) => {
+                      fecharFiltrosSeDesktop();
+                      router.push(ir({ chipId: evento.target.value || null }));
+                    }}
+                  >
+                    <option value="">Todos os chips</option>
+                    {chipsAtivos.map((chip) => (
+                      <option key={chip.id} value={chip.id}>
+                        {chip.apelido}
+                      </option>
+                    ))}
+                    {chipsRemovidos.length > 0 ? (
+                      <optgroup label="Chips removidos (histórico)">
+                        {chipsRemovidos.map((chip) => (
+                          <option key={chip.id} value={chip.id}>
+                            {chip.apelido}
+                          </option>
+                        ))}
+                      </optgroup>
+                    ) : null}
+                    {filtros.chipId && !chipDoFiltro ? (
+                      <option value={filtros.chipId}>Chip desconhecido</option>
+                    ) : null}
+                  </select>
+                </div>
+              ) : null}
+            </div>
+          </details>
+        </div>
       </div>
 
       <div className="inbox-lista-cabecalho">

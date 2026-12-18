@@ -33,6 +33,8 @@ test.describe('Visão geral', () => {
     await page.getByRole('link', { name: /^9\s*Esperando você/ }).click();
 
     await expect(page).toHaveURL(/\/inbox\?ver=esperando$/);
+    const resumoFiltros = page.locator('.inbox-filtros-compactos > summary');
+    if (await resumoFiltros.isVisible()) await resumoFiltros.click();
     await expect(page.getByRole('navigation', { name: 'Filtros das conversas' }).getByRole('link', { name: /^Esperando você/ })).toHaveAttribute('aria-current', 'true');
     // O mesmo número do cartão: a conta da Visão geral e a do filtro da Inbox são a mesma.
     await expect(page.getByRole('region', { name: 'Fila de atendimento' })).toContainText('9 conversas');

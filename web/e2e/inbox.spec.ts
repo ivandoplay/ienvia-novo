@@ -70,7 +70,16 @@ async function abrirInbox(page: Page, usuario = 'inbox', caminho = '/inbox') {
 
 const lista = (page: Page) => page.getByRole('region', { name: /^(Fila de atendimento|Resultado da busca)$/ });
 const nomesNaLista = (page: Page) => lista(page).locator('.inbox-item-nome');
-const filtro = (page: Page, nome: string) => page.getByRole('navigation', { name: 'Filtros das conversas' }).getByRole('link', { name: new RegExp(`^${nome}`) });
+async function abrirFiltros(page: Page) {
+  const detalhes = page.locator('.inbox-filtros-compactos');
+  const resumo = detalhes.locator(':scope > summary');
+  if (await resumo.isVisible() && !(await detalhes.evaluate((el: HTMLDetailsElement) => el.open))) await resumo.click();
+}
+
+async function filtro(page: Page, nome: string) {
+  await abrirFiltros(page);
+  return page.getByRole('navigation', { name: 'Filtros das conversas' }).getByRole('link', { name: new RegExp(`^${nome}`) });
+}
 const conversaCom = (page: Page, nome: string) => page.getByRole('region', { name: `Conversa com ${nome}` });
 const baloes = (page: Page) => page.getByRole('log', { name: 'Mensagens da conversa' }).locator('.balao');
 const etapaNoTopo = (page: Page) => page.locator('.inbox-conversa-topo .estado');
@@ -164,47 +173,50 @@ test.describe('Inbox — lista de conversas', () => {
     await expect(ana).toContainText('Vendas');
     await expect(lista(page).getByRole('link', { name: /Carla Dias/ })).toContainText('Suporte');
 
-    await expect(filtro(page, 'Ativas')).toHaveAttribute('aria-current', 'true');
-    await expect(filtro(page, 'Não lidas')).toHaveText(/Não lidas\s*3/);
-    await expect(filtro(page, 'Esperando você')).toHaveText(/Esperando você\s*5/);
+    await expect(await filtro(page, 'Ativas')).toHaveAttribute('aria-current', 'true');
+    await expect(await filtro(page, 'Não lidas')).toHaveText(/Não lidas\s*3/);
+    await expect(await filtro(page, 'Esperando você')).toHaveText(/Esperando você\s*5/);
   });
 
   test('filtros: não lidas, esperando você e resolvidas', async ({ page }) => {
     await abrirInbox(page);
 
-    await filtro(page, 'Não lidas').click();
+    await (await filtro(page, 'Não lidas')).click();
     await expect(page).toHaveURL(/\/inbox\?ver=nao-lidas$/);
     await expect(nomesNaLista(page)).toHaveText(['Ana Souza', 'Bruno Lima', 'Carla Dias']);
-    await expect(filtro(page, 'Não lidas')).toHaveAttribute('aria-current', 'true');
+    await expect(await filtro(page, 'Não lidas')).toHaveAttribute('aria-current', 'true');
 
-    await filtro(page, 'Esperando você').click();
+    await (await filtro(page, 'Esperando você')).click();
     await expect(nomesNaLista(page)).toHaveText(['Ana Souza', 'Bruno Lima', 'Carla Dias', 'Elisa Prado', 'Fábio Nunes']);
 
-    await filtro(page, 'Resolvidas').click();
+    await (await filtro(page, 'Resolvidas')).click();
     await expect(nomesNaLista(page)).toHaveText(['Diego Rocha', 'Gabi Moura']);
 
-    await filtro(page, 'Ativas').click();
+    await (await filtro(page, 'Ativas')).click();
     await expect(page).toHaveURL(/\/inbox$/);
     await expect(nomesNaLista(page)).toHaveCount(7);
   });
 
   test('ver por chip: só as conversas daquele chip, inclusive de um chip que já foi removido', async ({ page }) => {
     await abrirInbox(page);
+    await abrirFiltros(page);
     const verPorChip = page.getByLabel('Ver por chip');
 
     await verPorChip.selectOption({ label: 'Suporte' });
     await expect(page).toHaveURL(/chip=/);
     await expect(nomesNaLista(page)).toHaveText(['Carla Dias']);
     // Os números dos filtros acompanham o chip escolhido.
-    await expect(filtro(page, 'Não lidas')).toHaveText(/Não lidas\s*1/);
-    await expect(filtro(page, 'Esperando você')).toHaveText(/Esperando você\s*1/);
+    await expect(await filtro(page, 'Não lidas')).toHaveText(/Não lidas\s*1/);
+    await expect(await filtro(page, 'Esperando você')).toHaveText(/Esperando você\s*1/);
 
     // O histórico de um chip removido continua disponível.
+    await abrirFiltros(page);
     await verPorChip.selectOption({ label: 'Número antigo' });
     await expect(lista(page)).toContainText('Nenhuma conversa em aberto neste chip');
-    await filtro(page, 'Resolvidas').click();
+    await (await filtro(page, 'Resolvidas')).click();
     await expect(nomesNaLista(page)).toHaveText(['Gabi Moura']);
 
+    await abrirFiltros(page);
     await verPorChip.selectOption({ label: 'Todos os chips' });
     await expect(nomesNaLista(page)).toHaveText(['Diego Rocha', 'Gabi Moura']);
   });
@@ -266,7 +278,7 @@ test.describe('Inbox — lista de conversas', () => {
     await expect(elisa).toContainText('Alguém aí?', { timeout: 15_000 });
     await expect(elisa).toContainText('1 mensagem não lida');
     await expect(nomesNaLista(page).first()).toHaveText('Elisa Prado');
-    await expect(filtro(page, 'Não lidas')).toHaveText(/Não lidas\s*4/);
+    await expect(await filtro(page, 'Não lidas')).toHaveText(/Não lidas\s*4/);
   });
 });
 
@@ -283,7 +295,7 @@ test.describe('Inbox — conversa aberta', () => {
 
     await verALista(page, isMobile);
     await expect(lista(page).getByRole('link', { name: /Ana Souza/ })).not.toContainText('não lida');
-    await expect(filtro(page, 'Não lidas')).toHaveText(/Não lidas\s*2/);
+    await expect(await filtro(page, 'Não lidas')).toHaveText(/Não lidas\s*2/);
   });
 
   test('cada resposta diz quem escreveu: você, a equipe ou o celular do chip', async ({ page }) => {
@@ -552,7 +564,7 @@ test.describe('Inbox — resolver e reabrir', () => {
     await verALista(page, isMobile);
     await expect(nomesNaLista(page)).toHaveCount(6);
     await expect(lista(page)).not.toContainText('Ana Souza');
-    await filtro(page, 'Resolvidas').click();
+    await (await filtro(page, 'Resolvidas')).click();
     await expect(nomesNaLista(page)).toHaveText(['Ana Souza', 'Diego Rocha', 'Gabi Moura']);
 
     await abrirConversa(page, /Ana Souza/, 'Ana Souza');
@@ -561,7 +573,7 @@ test.describe('Inbox — resolver e reabrir', () => {
     await expect(campoDeMensagem(page)).toBeVisible();
 
     await verALista(page, isMobile);
-    await filtro(page, 'Ativas').click();
+    await (await filtro(page, 'Ativas')).click();
     await expect(nomesNaLista(page).first()).toHaveText('Ana Souza');
   });
 

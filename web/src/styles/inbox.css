@@ -3126,23 +3126,125 @@ dl.inbox-ia-recado {
   .inbox-filtro-voce { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 }
 
-/* No computador, busca e chip dividem a primeira linha para dar mais espaço à fila. */
+/* PC: mantém a busca e a visão atual à mão; os filtros restantes abrem sob demanda. */
 @media (min-width: 901px) {
   .inbox-lista-topo {
+    position: relative;
+    display: block;
+    padding: 8px;
+  }
+
+  .inbox-barra-filtros {
     display: grid;
-    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
-    gap: 7px;
+    grid-template-columns: minmax(0, 1fr) minmax(88px, 104px);
+    gap: 6px;
+    align-items: center;
   }
-  .inbox-lista-topo > .inbox-busca { grid-column: 1; grid-row: 1; min-width: 0; }
-  .inbox-lista-topo > .inbox-ver-por-chip { grid-column: 2; grid-row: 1; min-width: 0; }
-  .inbox-lista-topo > .inbox-filtros { grid-column: 1 / -1; grid-row: 2; }
-  .inbox-lista-topo > .inbox-filtros-crm { grid-column: 1 / -1; grid-row: 3; }
-  .inbox-lista-topo:not(:has(.inbox-ver-por-chip)) > .inbox-busca { grid-column: 1 / -1; }
-  .inbox-lista-topo .inbox-busca .campo { font-size: 12px; padding-inline: 9px; }
-  .inbox-lista-topo .inbox-busca > .btn { min-width: 34px; width: 34px; padding: 5px; }
-  .inbox-lista-topo .inbox-ver-por-chip label {
-    position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
-    overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+
+  .inbox-barra-filtros > .inbox-busca {
+    min-width: 0;
+    gap: 0;
+    border: 1px solid var(--border-strong);
+    border-radius: 10px;
+    background: var(--bg-card-subtle);
   }
-  .inbox-lista-topo .inbox-ver-por-chip .campo { width: 100%; min-height: 40px; padding-inline: 6px; font-size: 12px; text-overflow: ellipsis; }
+
+  .inbox-barra-filtros > .inbox-busca:focus-within { border-color: var(--accent-bright); }
+  .inbox-barra-filtros > .inbox-busca .campo,
+  .inbox-barra-filtros > .inbox-busca > .btn { border: 0; background: transparent; box-shadow: none; }
+  .inbox-barra-filtros > .inbox-busca .campo { min-height: 40px; padding-inline: 9px; font-size: 12px; }
+  .inbox-barra-filtros > .inbox-busca > .btn { width: 34px; min-width: 34px; min-height: 40px; padding: 5px; color: var(--text-secondary); }
+  .inbox-barra-filtros > .inbox-busca > .btn:focus-visible { outline: 2px solid var(--accent-bright); outline-offset: -3px; }
+
+  .inbox-filtros-compactos { min-width: 0; }
+  .inbox-filtros-compactos > summary {
+    display: flex;
+    min-width: 0;
+    min-height: 40px;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    padding: 0 8px;
+    border: 1px solid var(--border-strong);
+    border-radius: 10px;
+    background: var(--bg-card-subtle);
+    color: var(--text-main);
+    cursor: pointer;
+    font-size: 11px;
+    font-weight: 650;
+    list-style: none;
+  }
+  .inbox-filtros-compactos > summary::-webkit-details-marker { display: none; }
+  .inbox-filtros-compactos > summary::after {
+    width: 6px;
+    height: 6px;
+    flex: 0 0 6px;
+    margin: -3px 2px 0 0;
+    border-right: 1.5px solid currentColor;
+    border-bottom: 1.5px solid currentColor;
+    content: "";
+    transform: rotate(45deg);
+  }
+  .inbox-filtros-compactos[open] > summary::after { margin-top: 3px; transform: rotate(225deg); }
+  .inbox-filtros-compactos > summary:hover,
+  .inbox-filtros-compactos[open] > summary { border-color: var(--accent-border); background: var(--accent-soft); }
+  .inbox-filtros-compactos > summary:focus-visible { outline: 2px solid var(--accent-bright); outline-offset: 2px; }
+  .inbox-filtros-resumo-texto { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .inbox-filtros-resumo-contador {
+    min-width: 17px;
+    height: 17px;
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 4px;
+    border-radius: 999px;
+    background: var(--accent-bright);
+    color: var(--bg-app);
+    font-size: 10px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .inbox-filtros-compactos-conteudo {
+    position: absolute;
+    z-index: 30;
+    top: calc(100% - 1px);
+    right: 0;
+    left: 0;
+    display: grid;
+    gap: 8px;
+    max-height: min(58vh, 400px);
+    overflow-y: auto;
+    padding: 10px;
+    border: 1px solid var(--border-strong);
+    border-radius: 0 0 12px 12px;
+    background: var(--bg-card);
+    box-shadow: var(--shadow-lg, 0 12px 30px rgb(0 0 0 / 28%));
+  }
+
+  .inbox-filtros-compactos-conteudo .inbox-filtros { gap: 5px; }
+  .inbox-filtros-compactos-conteudo .inbox-filtro { min-height: 30px; padding-inline: 7px; gap: 4px; font-size: 11.5px; }
+  .inbox-filtros-compactos-conteudo .inbox-filtro-numero { min-width: 17px; height: 17px; padding-inline: 4px; font-size: 10px; }
+  .inbox-filtros-compactos-conteudo .inbox-filtros-crm { grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 6px; }
+  .inbox-filtros-compactos-conteudo .inbox-filtros-crm .campo,
+  .inbox-filtros-compactos-conteudo .inbox-ver-por-chip .campo { min-height: 38px; font-size: 12px; }
+  .inbox-filtros-compactos-conteudo .inbox-ver-por-chip label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+  }
+  .inbox-filtros-compactos-conteudo .inbox-ver-por-chip .campo { width: 100%; }
+}
+
+/* No celular os filtros continuam expostos, sem precisar abrir o painel recolhível do PC. */
+@media (max-width: 900px) {
+  .inbox-lista-topo { position: static; }
+  .inbox-barra-filtros,
+  .inbox-filtros-compactos,
+  .inbox-filtros-compactos-conteudo { display: contents; }
+  .inbox-filtros-compactos > summary { display: none; }
+  .inbox-filtros-compactos:not([open]) > .inbox-filtros-compactos-conteudo { display: contents; }
 }
