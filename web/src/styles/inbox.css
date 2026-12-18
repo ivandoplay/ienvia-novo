@@ -3000,3 +3000,21 @@ dl.inbox-ia-recado {
   .inbox-lista-cabecalho { flex-wrap: wrap; }
   .inbox-lista-cabecalho-dir { margin-left: auto; }
 }
+
+/* Cabeçalho da fila no celular: menos altura sem esconder filtros ou ações. */
+@media (max-width: 900px) {
+  .inbox[data-aberta='nao'] > .inbox-titulo { align-items: center; }
+  .inbox[data-aberta='nao'] .inbox-crm-completo > summary { min-height: 44px; padding: 6px 10px; }
+  .inbox[data-aberta='nao'] .inbox-lista-topo { gap: 8px; padding: 10px; }
+  .inbox[data-aberta='nao'] .inbox-busca .campo { min-height: 44px; font-size: 16px; }
+  .inbox[data-aberta='nao'] .inbox-busca > .btn { width: 44px; min-width: 44px; min-height: 44px; padding: 8px; }
+  .inbox[data-aberta='nao'] .inbox-filtros { gap: 5px; }
+  .inbox[data-aberta='nao'] .inbox-filtro { justify-content: center; min-height: 40px; padding: 4px 8px; font-size: 11.5px; gap: 4px; }
+  .inbox[data-aberta='nao'] .inbox-ver-por-chip { gap: 8px; }
+  .inbox[data-aberta='nao'] .inbox-ver-por-chip .campo { min-height: 44px; font-size: 16px; }
+  .inbox[data-aberta='nao'] .inbox-lista-cabecalho { padding-block: 8px; }
+}
+@media (max-width: 350px) {
+  /* Mantém o nome completo para leitores de tela quando falta espaço na linha. */
+  .inbox[data-aberta='nao'] .inbox-filtro-voce { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+}

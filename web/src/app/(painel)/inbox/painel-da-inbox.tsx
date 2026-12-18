@@ -958,7 +958,7 @@ function ListaDeConversas({ lista, filtros, chips, etiquetas, conversaId, ehDono
             name="busca"
             defaultValue={filtros.busca ?? ''}
             maxLength={BUSCA_MAXIMA}
-            placeholder="Buscar nome, número ou mensagem"
+            placeholder="Buscar conversas"
             autoComplete="off"
             enterKeyHint="search"
           />
@@ -981,7 +981,7 @@ function ListaDeConversas({ lista, filtros, chips, etiquetas, conversaId, ehDono
                 prefetch={false}
                 scroll={false}
               >
-                {visao.rotulo}
+                {visao.valor === 'esperando' ? <>Esperando<span className="inbox-filtro-voce"> você</span></> : visao.rotulo}
                 {quantidade ? <span className="inbox-filtro-numero">{quantidade > 99 ? '99+' : quantidade}</span> : null}
               </Link>
             );

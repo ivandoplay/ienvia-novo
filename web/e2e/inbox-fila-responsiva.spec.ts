@@ -10,6 +10,12 @@ test('fila e navegação em tamanhos diferentes', async ({page,request},info)=>{
   await expect(page.getByRole('heading',{name:'Fila de atendimento'})).toBeVisible();
   await expect(page.locator('.inbox-lista-cabecalho-dir > span')).toBeVisible();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
+  if (width === 320) {
+   const primeiro = page.getByRole('link',{name:'Ativas',exact:true});
+   const esperando = page.getByRole('link',{name:/Esperando você/});
+   await expect(esperando).toBeVisible();
+   expect((await primeiro.boundingBox())?.y).toBe((await esperando.boundingBox())?.y);
+  }
   if(width<=900){
    const cortina=page.locator('.inbox-crm-completo');
    await expect(cortina).not.toHaveAttribute('open','');
