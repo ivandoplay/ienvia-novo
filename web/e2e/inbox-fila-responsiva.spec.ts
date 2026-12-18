@@ -23,10 +23,17 @@ test('fila e navegação em tamanhos diferentes', async ({page,request},info)=>{
    const cortina=page.locator('.inbox-crm-completo');
    await expect(cortina).not.toHaveAttribute('open','');
    await expect(cortina.locator('summary')).toHaveAccessibleName('CRM e ferramentas, aba Conversas');
+   expect(await cortina.locator('.inbox-crm-resumo-aba').evaluate(el => el.scrollWidth <= el.clientWidth)).toBeTruthy();
    await cortina.locator('summary').click();
    await expect(page.getByRole('navigation',{name:'Modos do CRM'})).toBeVisible();
    await expect(page.getByRole('button',{name:'Nova conversa'})).toBeVisible();
    await cortina.locator('summary').click();
+   if (width === 320) {
+    await cortina.locator('summary').click();
+    await page.getByRole('navigation', {name: 'Modos do CRM'}).getByRole('link', {name: 'Contatos'}).click();
+    await expect(cortina.locator('summary')).toHaveAccessibleName('CRM e ferramentas, aba Contatos');
+    await page.goto('/inbox');
+   }
   }
   await page.getByRole('link',{name:/Não lidas/}).click();
   await expect(page.getByRole('link',{name:/Não lidas/})).toHaveAttribute('aria-current','true');

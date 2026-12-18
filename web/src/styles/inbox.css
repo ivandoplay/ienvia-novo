@@ -3075,3 +3075,28 @@ dl.inbox-ia-recado {
   .inbox[data-aberta='nao'] .inbox-lista-cabecalho-dir > span { grid-column: 1; grid-row: 2; }
   .inbox[data-aberta='nao'] .inbox-lista-cabecalho-dir > button { grid-column: 2; grid-row: 1 / span 2; min-height: 44px; }
 }
+
+/* O seletor identifica a aba atual sem repetir o título da página. */
+@media (max-width: 900px) {
+  .inbox[data-aberta='nao'] .inbox-crm-completo > summary {
+    justify-content: center;
+    gap: 7px;
+    min-height: 44px;
+    padding: 7px 11px;
+    border-radius: 12px;
+    color: var(--text-main);
+    font-size: 12px;
+  }
+  .inbox[data-aberta='nao'] .inbox-crm-completo > summary .inbox-crm-resumo-aba {
+    margin: 0;
+    padding: 0;
+    background: transparent;
+    color: inherit;
+    font-size: 12px;
+    font-weight: 650;
+    max-width: none;
+    overflow: visible;
+  }
+  .inbox[data-aberta='nao'] .inbox-crm-resumo-icone { color: var(--accent-bright); flex: 0 0 15px; }
+  .inbox[data-aberta='nao'] .inbox-crm-resumo-seta { color: var(--text-secondary); flex: 0 0 15px; }
+}
