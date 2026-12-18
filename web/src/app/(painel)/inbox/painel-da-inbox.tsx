@@ -962,7 +962,7 @@ function ListaDeConversas({ lista, filtros, chips, etiquetas, conversaId, ehDono
             name="busca"
             defaultValue={filtros.busca ?? ''}
             maxLength={BUSCA_MAXIMA}
-            placeholder="Buscar conversas"
+            placeholder="Buscar"
             autoComplete="off"
             enterKeyHint="search"
           />
@@ -1030,6 +1030,7 @@ function ListaDeConversas({ lista, filtros, chips, etiquetas, conversaId, ehDono
             <select
               id={idChip}
               className="campo"
+              title={chipDoFiltro?.apelido ?? 'Todos os chips'}
               value={filtros.chipId ?? ''}
               onChange={(evento) => router.push(ir({ chipId: evento.target.value || null }))}
             >
