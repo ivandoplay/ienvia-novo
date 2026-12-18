@@ -17,6 +17,9 @@ test('fila e navegação em tamanhos diferentes', async ({page,request},info)=>{
    expect((await primeiro.boundingBox())?.y).toBe((await esperando.boundingBox())?.y);
   }
   if(width<=900){
+   for (const filtro of await page.locator('.inbox-filtro').all()) {
+    expect((await filtro.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+   }
    const cortina=page.locator('.inbox-crm-completo');
    await expect(cortina).not.toHaveAttribute('open','');
    await cortina.locator('summary').click();
