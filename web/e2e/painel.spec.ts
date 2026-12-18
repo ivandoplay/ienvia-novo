@@ -20,7 +20,7 @@ test.describe('Visão geral', () => {
       await expect(page.getByRole('link', { name: nome })).toBeVisible();
     }
 
-    const funil = page.getByRole('region', { name: 'Funil de conversão' }).getByRole('listitem');
+    const funil = page.getByRole('region', { name: 'Conversas por etapa' }).getByRole('listitem');
     await expect(funil).toHaveText([/Novas\s*4/, /Com a IA\s*7/, /Passadas pela IA\s*3/, /Com você\s*2/, /Aguardando o cliente\s*1/, /Resolvidas\s*5/]);
 
     // O pill tem duas versões do texto (longa na tela; curta, só para leitor de tela). Conferir a
@@ -45,6 +45,8 @@ test.describe('Visão geral', () => {
       await page.setViewportSize({ width, height: 900 });
       await expect(page.getByRole('heading', { name: 'Resumo da operação' })).toBeVisible();
       await expect(page.getByRole('link', { name: 'Abrir atendimentos' })).toHaveAttribute('href', '/inbox?ver=esperando');
+      await expect(page.getByRole('button', { name: 'Atualizar', exact: true })).toBeVisible();
+      await expect(page.getByRole('link', { name: 'Testar no simulador' })).toHaveAttribute('href', '/simulador');
       await expect(page.getByRole('link', { name: /Conecte um chip.*Use o QR Code/ })).toHaveAttribute('href', '/instancias');
       const medidas = await page.locator('.content-area').evaluate((el) => ({ largura: el.clientWidth, conteudo: el.scrollWidth }));
       expect(medidas.conteudo, `largura ${width}`).toBeLessThanOrEqual(medidas.largura + 1);
@@ -52,6 +54,14 @@ test.describe('Visão geral', () => {
         expect(await cartao.evaluate((el) => el.scrollWidth <= el.clientWidth + 1), `cartão em ${width}`).toBe(true);
       }
     }
+  });
+
+  test('atualização manual mantém a pessoa na visão geral', async ({ page }) => {
+    await entrar(page, 'dona');
+    await page.getByRole('button', { name: 'Atualizar', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Resumo da operação' })).toBeVisible();
+    await expect(page).toHaveURL(/\/visao-geral$/);
+    await expect(page.getByRole('link', { name: /^9\s*Esperando você/ })).toBeVisible();
   });
 
   test('não apresenta violações automáticas de acessibilidade na visão geral', async ({ page }) => {

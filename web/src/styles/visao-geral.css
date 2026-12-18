@@ -494,3 +494,45 @@
   .visao-kpi, .visao-acoes .btn { transition: none; }
   .visao-kpi:hover, .visao-acoes .btn:hover { transform: none; }
 }
+
+/* Refino: a primeira dobra mostra a prioridade, não quatro botões iguais. */
+.visao-topo { min-height: 138px; }
+.visao-acoes { flex: 0 0 auto; }
+.visao-acoes .btn { gap: 14px; }
+.visao-secao-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 14px; color: var(--text-secondary); font-size: 12px; }
+.visao-atualizar { min-height: 40px; padding: 8px 11px; border: 1px solid var(--border-strong); border-radius: 10px; background: var(--bg-card-subtle); color: var(--text-main); font: inherit; font-weight: 650; cursor: pointer; }
+.visao-atualizar span { color: var(--accent-bright); font-size: 17px; }
+.visao-atualizar:hover:not(:disabled) { border-color: var(--accent-border); background: var(--bg-elevated); }
+.visao-atualizar:disabled { opacity: .65; cursor: wait; }
+.visao-atualizar:focus-visible, .visao-atalhos a:focus-visible, .visao-passos-concluidos summary:focus-visible { outline: 2px solid var(--accent-bright); outline-offset: 3px; }
+.visao-kpi:first-child { grid-column: span 2; }
+.visao-atalhos { margin-top: 25px; }
+.visao-atalhos-cabecalho h2 { font-size: 16px; color: var(--text-main); letter-spacing: -.02em; }
+.visao-atalhos-cabecalho p { margin-top: 3px; color: var(--text-secondary); font-size: 12px; }
+.visao-atalhos-lista { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }
+.visao-atalhos-lista a { display: flex; align-items: center; gap: 10px; min-width: 0; min-height: 52px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--bg-card); color: var(--text-main); font-size: 13px; font-weight: 650; text-decoration: none; }
+.visao-atalhos-lista a:hover { border-color: var(--accent-border); background: var(--bg-card-subtle); }
+.visao-atalhos-lista a .icon-svg { color: var(--accent-bright); }
+.visao-atalhos-lista a span:nth-child(2) { min-width: 0; flex: 1; }
+.visao-atalhos-lista a span:last-child { color: var(--text-secondary); }
+.visao-passos-concluidos summary { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 16px 20px 0; padding: 12px 14px; border: 1px solid var(--accent-border); border-radius: 10px; background: var(--accent-soft); color: var(--accent-bright); font-size: 13px; font-weight: 700; cursor: pointer; list-style: none; }
+.visao-passos-concluidos summary::-webkit-details-marker { display: none; }
+.visao-passos-concluidos summary span { color: var(--text-secondary); font-size: 12px; }
+@media (max-width: 1100px) { .visao-kpi:first-child { grid-column: auto; } }
+@media (max-width: 700px) {
+  .visao-topo { min-height: 0; gap: 16px; padding: 20px 17px; }
+  .visao-ola-sub { margin-top: 7px; }
+  .visao-acoes { display: flex; width: auto; }
+  .visao-acoes .btn { width: auto; padding-inline: 14px; }
+  .visao-secao-topo { align-items: center; }
+  .visao-secao-meta { width: 100%; justify-content: space-between; }
+  .visao-kpi { min-height: 132px; }
+  .visao-atalhos-lista { grid-template-columns: 1fr; gap: 8px; }
+  .visao-passos-concluidos summary { margin-inline: 16px; }
+}
+
+@media (max-width: 700px) {
+  .visao-secao-meta { flex-wrap: nowrap; gap: 8px; }
+  .visao-secao-meta > span { min-width: 0; font-size: 11px; }
+  .visao-atualizar { flex: none; }
+}

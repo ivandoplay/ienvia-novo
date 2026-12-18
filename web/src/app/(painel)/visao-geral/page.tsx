@@ -8,6 +8,7 @@ import { carregarVisaoGeral, ETAPAS_DO_FUNIL } from '@/lib/dados/visao-geral';
 import { plural } from '@/lib/formato';
 import { obterSessao } from '@/lib/sessao';
 import { Saudacao } from './saudacao';
+import { AtualizarVisao } from './atualizar';
 
 export const metadata: Metadata = {
   title: 'Visão geral',
@@ -116,32 +117,43 @@ export default async function PaginaVisaoGeral() {
   const funilIncompleto = funil.some((etapa) => etapa.quantidade === null);
   const passos = [instancias === null ? null : instancias.conectadas > 0, resumoDaIa === null ? null : resumoDaIa.falta === null, resumoDaIa === null ? null : resumoDaIa.chipsComIa > 0] as const;
   const concluidos = passos.filter((feito) => feito === true).length;
+  const todosConcluidos = passos.every((feito) => feito === true);
+  const mensagemDeDestaque = dados.esperandoVoce !== null && dados.esperandoVoce > 0
+    ? `${plural(dados.esperandoVoce, 'conversa', 'conversas')} esperando você.`
+    : resumoDaIa?.pausada
+      ? 'A IA está pausada em todos os chips.'
+      : instancias !== null && instancias.total > instancias.conectadas
+        ? `${plural(instancias.total - instancias.conectadas, 'chip desconectado', 'chips desconectados')}.`
+        : 'Acompanhe sua operação em um só lugar.';
+  const listaDePassos = (
+    <ol className="lista-passos">
+      <Passo numero={1} feito={passos[0]} rota="/instancias">
+        <strong>Conecte um chip</strong><span>Use o QR Code ou código de conexão.</span>
+      </Passo>
+      <Passo numero={2} feito={passos[1]} rota={resumoDaIa?.falta === 'chave' ? '/inteligencia-artificial' : '/treinamento'}>
+        <strong>Prepare o atendente</strong><span>Configure o treinamento e a chave de IA.</span>
+      </Passo>
+      <Passo numero={3} feito={passos[2]} rota="/instancias">
+        <strong>Ligue a IA no chip</strong><span>Ative quando o treinamento estiver pronto.</span>
+      </Passo>
+    </ol>
+  );
 
   return (
     <>
       <div className="visao-topo">
         <div className="visao-ola">
           <Saudacao />
-          <p className="visao-ola-sub">Acompanhe sua operação e saiba onde agir primeiro.</p>
+          <p className="visao-ola-sub">{mensagemDeDestaque}</p>
         </div>
         <div className="visao-acoes">
-          <Link href="/inbox?ver=esperando" className="btn btn-primary">Abrir atendimentos</Link>
-          <Link href="/instancias" className="btn btn-secondary">
-            <Icone nome="instancias" className="icon-15" />
-            <span>Conectar um chip</span>
-          </Link>
-          <Link href="/simulador" className="btn btn-secondary">
-            Testar no Simulador
-          </Link>
-          <Link href="/treinamento" className="btn btn-secondary">
-            Editar Treinamento
-          </Link>
+          <Link href="/inbox?ver=esperando" className="btn btn-primary">Abrir atendimentos <span aria-hidden="true">↗</span></Link>
         </div>
       </div>
 
       <div className="visao-secao-topo">
         <div><h2>Resumo da operação</h2><p>Indicadores do seu workspace</p></div>
-        <span>Mensagens de hoje: horário de Fortaleza</span>
+        <div className="visao-secao-meta"><span>Mensagens de hoje · Fortaleza</span><AtualizarVisao /></div>
       </div>
       <div className="visao-kpis">
         {indicadores.map((indicador) => (
@@ -170,9 +182,9 @@ export default async function PaginaVisaoGeral() {
           <div className="panel-header">
             <div>
               <h2 id="titulo-funil" className="panel-title">
-                Funil de conversão
+                Conversas por etapa
               </h2>
-              <p className="panel-desc">Onde estão suas conversas agora.</p>
+              <p className="panel-desc">Distribuição atual por etapa, incluindo resolvidas.</p>
             </div>
             <Link href="/inbox" className="btn btn-secondary btn-sm">
               Ver conversas
@@ -214,22 +226,29 @@ export default async function PaginaVisaoGeral() {
               <p className="panel-desc">Os três passos até a primeira resposta automática.</p>
             </div>
           </div>
-          <div className="visao-progresso">
-            {passos.some((feito) => feito === null) ? 'Progresso indisponível no momento' : `${concluidos} de 3 etapas concluídas`}
-          </div>
-          <ol className="lista-passos">
-            <Passo numero={1} feito={passos[0]} rota="/instancias">
-              <strong>Conecte um chip</strong><span>Use o QR Code ou código de conexão.</span>
-            </Passo>
-            <Passo numero={2} feito={passos[1]} rota={resumoDaIa?.falta === 'chave' ? '/inteligencia-artificial' : '/treinamento'}>
-              <strong>Prepare o atendente</strong><span>Configure o treinamento e a chave de IA.</span>
-            </Passo>
-            <Passo numero={3} feito={passos[2]} rota="/instancias">
-              <strong>Ligue a IA no chip</strong><span>Ative quando o treinamento estiver pronto.</span>
-            </Passo>
-          </ol>
+          {todosConcluidos ? (
+            <details className="visao-passos-concluidos">
+              <summary>✓ Configuração concluída <span>Ver etapas</span></summary>
+              {listaDePassos}
+            </details>
+          ) : (
+            <>
+              <div className="visao-progresso">
+                {passos.some((feito) => feito === null) ? 'Progresso indisponível no momento' : `${concluidos} de 3 etapas concluídas`}
+              </div>
+              {listaDePassos}
+            </>
+          )}
         </section>
       </div>
+      <section className="visao-atalhos" aria-labelledby="titulo-atalhos">
+        <div className="visao-atalhos-cabecalho"><h2 id="titulo-atalhos">Acessos rápidos</h2><p>Configure e teste seu atendimento.</p></div>
+        <div className="visao-atalhos-lista">
+          <Link href="/instancias"><Icone nome="instancias" /><span>Gerenciar chips</span><span aria-hidden="true">↗</span></Link>
+          <Link href="/treinamento"><Icone nome="treinamento" /><span>Editar treinamento</span><span aria-hidden="true">↗</span></Link>
+          <Link href="/simulador"><Icone nome="simulador" /><span>Testar no simulador</span><span aria-hidden="true">↗</span></Link>
+        </div>
+      </section>
     </>
   );
 }
