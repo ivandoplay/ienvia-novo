@@ -23,10 +23,23 @@ export async function GET(pedido: Request): Promise<Response> {
   const { data, error, status } = await supabase.rpc('read_my_inbox_version', { p_workspace_id: workspaceId });
 
   if (error) {
-    // Sem sessão (ou com a sessão vencida) o banco nem deixa executar a função.
-    const semSessao = status === 401 || status === 403 || error.code === '42501';
-    if (!semSessao) console.error('[inbox] não foi possível ler a versão:', { status, codigo: error.code, mensagem: error.message });
-    return semSessao ? responder(401, { erro: 'Faça login para continuar.' }) : responder(500, { erro: 'não foi possível conferir' });
+    // Uma permissão negada também pode ocorrer com a pessoa ainda logada (por exemplo,
+    // falha de permissão em uma tabela). Não transformar todo 42501/403 em logout.
+    if (status === 401 || status === 403 || error.code === '42501') {
+      const { data: autenticacao, error: erroDeAutenticacao } = await supabase.auth.getUser();
+      if (autenticacao.user && !erroDeAutenticacao) {
+        console.error('[inbox] versão indisponível apesar da sessão válida:', { status, codigo: error.code });
+        return responder(503, { erro: 'não foi possível conferir' });
+      }
+      // Uma falha temporária no serviço de autenticação não prova que a sessão acabou.
+      if (erroDeAutenticacao && erroDeAutenticacao.status !== 400 && erroDeAutenticacao.status !== 401 && erroDeAutenticacao.status !== 403 && erroDeAutenticacao.name !== 'AuthSessionMissingError') {
+        console.error('[inbox] não foi possível conferir a sessão:', { status: erroDeAutenticacao.status });
+        return responder(503, { erro: 'não foi possível conferir' });
+      }
+      return responder(401, { erro: 'Faça login para continuar.' });
+    }
+    console.error('[inbox] não foi possível ler a versão:', { status, codigo: error.code });
+    return responder(500, { erro: 'não foi possível conferir' });
   }
   return responder(200, { versao: typeof data === 'string' ? data : '' });
 }

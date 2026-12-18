@@ -5,7 +5,8 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 const rpc = vi.fn();
-vi.mock('@/lib/supabase/servidor', () => ({ criarClienteServidor: async () => ({ rpc }) }));
+const getUser = vi.fn();
+vi.mock('@/lib/supabase/servidor', () => ({ criarClienteServidor: async () => ({ rpc, auth: { getUser } }) }));
 
 const { GET } = await import('@/app/api/inbox/versao/route');
 
@@ -14,6 +15,8 @@ const perguntar = (consulta: string) => GET(new Request(`https://painel.teste.in
 
 beforeEach(() => {
   rpc.mockReset();
+  getUser.mockReset();
+  getUser.mockResolvedValue({ data: { user: null }, error: null });
   process.env.NEXT_PUBLIC_SUPABASE_URL = 'http://127.0.0.1:1';
   process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = 'chave-publica-de-teste';
 });
@@ -54,6 +57,20 @@ describe('"mudou alguma coisa?"', () => {
     const r = await perguntar(`?w=${EMPRESA}`);
     expect(r.status).toBe(401);
     expect(await r.json()).toEqual({ erro: 'Faça login para continuar.' });
+  });
+
+  test('permissão negada com sessão válida não causa logout', async () => {
+    rpc.mockResolvedValue({ data: null, error: { code: '42501', message: 'permission denied' }, status: 403 });
+    getUser.mockResolvedValue({ data: { user: { id: 'usuario-de-teste' } }, error: null });
+    const r = await perguntar(`?w=${EMPRESA}`);
+    expect(r.status).toBe(503);
+  });
+
+  test('falha temporária do serviço de autenticação não causa logout', async () => {
+    rpc.mockResolvedValue({ data: null, error: { code: '42501', message: 'permission denied' }, status: 403 });
+    getUser.mockResolvedValue({ data: { user: null }, error: { name: 'AuthRetryableFetchError', status: 503 } });
+    const r = await perguntar(`?w=${EMPRESA}`);
+    expect(r.status).toBe(503);
   });
 
   test('falha do banco não é confundida com "sem login"', async () => {
