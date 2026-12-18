@@ -3060,3 +3060,18 @@ dl.inbox-ia-recado {
   .inbox[data-aberta='nao'] .inbox-crm-completo > summary { gap: 5px; padding-inline: 9px; font-size: 10.5px; }
   .inbox[data-aberta='nao'] .inbox-crm-completo > summary span { padding: 2px 5px; font-size: 10px; }
 }
+
+/* Em aparelhos estreitos, o contador e a seleção não disputam o título da fila. */
+@media (max-width: 350px) {
+  .inbox[data-aberta='nao'] .inbox-lista-cabecalho {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: 8px;
+    row-gap: 0;
+  }
+  .inbox[data-aberta='nao'] .inbox-lista-cabecalho h2 { grid-column: 1; grid-row: 1; }
+  .inbox[data-aberta='nao'] .inbox-lista-cabecalho-dir { display: contents; }
+  .inbox[data-aberta='nao'] .inbox-lista-cabecalho-dir > span { grid-column: 1; grid-row: 2; }
+  .inbox[data-aberta='nao'] .inbox-lista-cabecalho-dir > button { grid-column: 2; grid-row: 1 / span 2; min-height: 44px; }
+}

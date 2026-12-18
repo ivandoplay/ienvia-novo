@@ -22,6 +22,7 @@ test('fila e navegação em tamanhos diferentes', async ({page,request},info)=>{
    }
    const cortina=page.locator('.inbox-crm-completo');
    await expect(cortina).not.toHaveAttribute('open','');
+   await expect(cortina.locator('summary')).toHaveAccessibleName('CRM e ferramentas, aba Conversas');
    await cortina.locator('summary').click();
    await expect(page.getByRole('navigation',{name:'Modos do CRM'})).toBeVisible();
    await expect(page.getByRole('button',{name:'Nova conversa'})).toBeVisible();
