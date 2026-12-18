@@ -66,7 +66,7 @@ export default async function PaginaVisaoGeral() {
       cor: 'campanha',
       valor: numero(dados.campanhasAtivas),
       rotulo: 'Campanhas ativas',
-      rodape: dados.campanhasAtivas ? 'em andamento' : 'nenhuma rodando',
+      rodape: dados.campanhasAtivas === null ? 'sem informação' : dados.campanhasAtivas ? 'em andamento' : 'nenhuma rodando',
     },
     {
       rota: '/instancias',
@@ -105,7 +105,7 @@ export default async function PaginaVisaoGeral() {
       cor: 'campanha',
       valor: numero(dados.naFilaSegura),
       rotulo: 'Na fila segura',
-      rodape: dados.filaSeguraEmAndamento ? 'enviando em ritmo seguro' : dados.naFilaSegura ? 'aguardando retomada' : 'fila vazia',
+      rodape: dados.naFilaSegura === null ? 'sem informação' : dados.naFilaSegura === 0 ? 'fila vazia' : dados.filaSeguraEmAndamento === null ? 'estado indisponível' : dados.filaSeguraEmAndamento ? 'enviando em ritmo seguro' : 'aguardando retomada',
     },
   ];
 
@@ -113,15 +113,19 @@ export default async function PaginaVisaoGeral() {
   const maiorEtapa = Math.max(1, ...funil.map((etapa) => etapa.quantidade ?? 0));
   const funilTemDados = funil.some((etapa) => (etapa.quantidade ?? 0) > 0);
   const funilFalhou = funil.every((etapa) => etapa.quantidade === null);
+  const funilIncompleto = funil.some((etapa) => etapa.quantidade === null);
+  const passos = [instancias === null ? null : instancias.conectadas > 0, resumoDaIa === null ? null : resumoDaIa.falta === null, resumoDaIa === null ? null : resumoDaIa.chipsComIa > 0] as const;
+  const concluidos = passos.filter((feito) => feito === true).length;
 
   return (
     <>
       <div className="visao-topo">
         <div className="visao-ola">
           <Saudacao />
-          <p className="visao-ola-sub">Tudo o que está acontecendo nas suas abas, num lugar só.</p>
+          <p className="visao-ola-sub">Acompanhe sua operação e saiba onde agir primeiro.</p>
         </div>
         <div className="visao-acoes">
+          <Link href="/inbox?ver=esperando" className="btn btn-primary">Abrir atendimentos</Link>
           <Link href="/instancias" className="btn btn-secondary">
             <Icone nome="instancias" className="icon-15" />
             <span>Conectar um chip</span>
@@ -129,12 +133,16 @@ export default async function PaginaVisaoGeral() {
           <Link href="/simulador" className="btn btn-secondary">
             Testar no Simulador
           </Link>
-          <Link href="/treinamento" className="btn btn-primary">
+          <Link href="/treinamento" className="btn btn-secondary">
             Editar Treinamento
           </Link>
         </div>
       </div>
 
+      <div className="visao-secao-topo">
+        <div><h2>Resumo da operação</h2><p>Indicadores do seu workspace</p></div>
+        <span>Mensagens de hoje: horário de Fortaleza</span>
+      </div>
       <div className="visao-kpis">
         {indicadores.map((indicador) => (
           <Link
@@ -173,7 +181,9 @@ export default async function PaginaVisaoGeral() {
 
           {funilFalhou ? (
             <p className="visao-vazio">Não foi possível carregar o funil agora. Atualize a página em instantes.</p>
-          ) : funilTemDados ? (
+          ) : funilTemDados || funilIncompleto ? (
+            <>
+            {funilIncompleto ? <p className="visao-aviso">Algumas etapas não puderam ser carregadas. Tente atualizar a página.</p> : null}
             <ul className="funil">
               {funil.map((etapa) => (
                 <li key={etapa.etapa} className="funil-linha">
@@ -187,6 +197,7 @@ export default async function PaginaVisaoGeral() {
                 </li>
               ))}
             </ul>
+            </>
           ) : (
             <p className="visao-vazio">
               Sem conversas no funil ainda — o gráfico aparece assim que a primeira conversa entrar.
@@ -203,16 +214,18 @@ export default async function PaginaVisaoGeral() {
               <p className="panel-desc">Os três passos até a primeira resposta automática.</p>
             </div>
           </div>
+          <div className="visao-progresso">
+            {passos.some((feito) => feito === null) ? 'Progresso indisponível no momento' : `${concluidos} de 3 etapas concluídas`}
+          </div>
           <ol className="lista-passos">
-            <Passo numero={1} feito={(instancias?.conectadas ?? 0) > 0}>
-              <strong>Conecte um chip</strong> em Instâncias, por QR Code ou código.
+            <Passo numero={1} feito={passos[0]} rota="/instancias">
+              <strong>Conecte um chip</strong><span>Use o QR Code ou código de conexão.</span>
             </Passo>
-            {/* Feito = já dá para ligar a IA: há uma base de treinamento e a chave do provedor principal. */}
-            <Passo numero={2} feito={resumoDaIa !== null && resumoDaIa.falta === null}>
-              <strong>Prepare o atendente</strong>: preencha o Treinamento e cadastre a chave no Motor de IA.
+            <Passo numero={2} feito={passos[1]} rota={resumoDaIa?.falta === 'chave' ? '/inteligencia-artificial' : '/treinamento'}>
+              <strong>Prepare o atendente</strong><span>Configure o treinamento e a chave de IA.</span>
             </Passo>
-            <Passo numero={3} feito={(resumoDaIa?.chipsComIa ?? 0) > 0}>
-              <strong>Ligue a IA</strong> no chip, em Instâncias, quando estiver satisfeito com o treinamento.
+            <Passo numero={3} feito={passos[2]} rota="/instancias">
+              <strong>Ligue a IA no chip</strong><span>Ative quando o treinamento estiver pronto.</span>
             </Passo>
           </ol>
         </section>
@@ -221,16 +234,16 @@ export default async function PaginaVisaoGeral() {
   );
 }
 
-function Passo({ numero: ordem, feito, children }: { numero: number; feito: boolean; children: ReactNode }) {
+function Passo({ numero: ordem, feito, rota, children }: { numero: number; feito: boolean | null; rota: string; children: ReactNode }) {
   return (
     <li>
-      <span className={feito ? 'passo-marca feito' : 'passo-marca'} aria-hidden="true">
-        {feito ? '✓' : ordem}
-      </span>
-      <span>
-        {children}
-        {feito ? <span className="so-leitor-de-tela"> (concluído)</span> : null}
-      </span>
+      <Link href={rota} className="passo-link">
+        <span className={feito ? 'passo-marca feito' : 'passo-marca'} aria-hidden="true">
+          {feito ? '✓' : feito === null ? '–' : ordem}
+        </span>
+        <span className="passo-conteudo">{children}<span className="so-leitor-de-tela"> {feito === null ? '(estado indisponível)' : feito ? '(concluído)' : '(pendente)'}</span></span>
+        <span className="passo-seta" aria-hidden="true">↗</span>
+      </Link>
     </li>
   );
 }

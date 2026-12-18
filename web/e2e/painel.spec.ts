@@ -1,3 +1,4 @@
+import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 import { abrirMenuDaConta, entrar } from './apoio/sessao';
 
@@ -35,6 +36,31 @@ test.describe('Visão geral', () => {
     await expect(page.getByRole('navigation', { name: 'Filtros das conversas' }).getByRole('link', { name: /^Esperando você/ })).toHaveAttribute('aria-current', 'true');
     // O mesmo número do cartão: a conta da Visão geral e a do filtro da Inbox são a mesma.
     await expect(page.getByRole('region', { name: 'Fila de atendimento' })).toContainText('9 conversas');
+  });
+
+  test('organiza o resumo e mantém ações acessíveis em tamanhos diferentes', async ({ page }, info) => {
+    await entrar(page, 'dona');
+    const larguras = info.project.name === 'celular' ? [320, 390, 700] : [1024, 1440, 1920];
+    for (const width of larguras) {
+      await page.setViewportSize({ width, height: 900 });
+      await expect(page.getByRole('heading', { name: 'Resumo da operação' })).toBeVisible();
+      await expect(page.getByRole('link', { name: 'Abrir atendimentos' })).toHaveAttribute('href', '/inbox?ver=esperando');
+      await expect(page.getByRole('link', { name: /Conecte um chip.*Use o QR Code/ })).toHaveAttribute('href', '/instancias');
+      const medidas = await page.locator('.content-area').evaluate((el) => ({ largura: el.clientWidth, conteudo: el.scrollWidth }));
+      expect(medidas.conteudo, `largura ${width}`).toBeLessThanOrEqual(medidas.largura + 1);
+      for (const cartao of await page.locator('.visao-kpi').all()) {
+        expect(await cartao.evaluate((el) => el.scrollWidth <= el.clientWidth + 1), `cartão em ${width}`).toBe(true);
+      }
+    }
+  });
+
+  test('não apresenta violações automáticas de acessibilidade na visão geral', async ({ page }) => {
+    await entrar(page, 'dona');
+    for (const tema of ['dark', 'light']) {
+      await page.locator('html').evaluate((html, valor) => html.setAttribute('data-theme', valor), tema);
+      const resultado = await new AxeBuilder({ page }).include('.pagina').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+      expect(resultado.violations).toEqual([]);
+    }
   });
 
   test('um workspace não enxerga os números do outro', async ({ page }) => {

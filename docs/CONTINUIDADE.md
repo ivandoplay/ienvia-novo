@@ -130,3 +130,7 @@ Apenas regras puras de classificação de conversas, deduplicação e projeção
 5. Executar testes pertinentes, `npm run repo:check` e `npm run workspace:check -- /home/user`.
 6. Antes de commit, revisar diff e segredos. Antes de produção, validar testes e UI pertinentes, com autorização de publicação.
 7. Atualizar a continuidade e o estado privado com resultado comprovado, pendências e próximo passo.
+
+### Visão geral — revisão visual local
+
+A Visão geral foi reorganizada para priorizar a fila de atendimento, melhorar a leitura dos indicadores e a navegação dos passos de configuração em desktop e celular. Falhas parciais do funil e falhas na consulta de campanhas/fila não são apresentadas como dados vazios. A contagem de mensagens de hoje usa o fuso de Fortaleza. Os testes E2E focados da Visão geral (com serviços simulados) cobrem 320–1920 px, navegação e verificações automáticas de acessibilidade nos temas claro e escuro. Não são uma validação de toda a aplicação ou de operações reais. A prévia local pode apontar para dados reais: não executar ações operacionais para teste.

@@ -54,7 +54,7 @@ export interface NumerosDaVisaoGeral {
   esperandoVoce: number | null;
   campanhasAtivas: number | null;
   naFilaSegura: number | null;
-  filaSeguraEmAndamento: boolean;
+  filaSeguraEmAndamento: boolean | null;
   mensagensRecebidasHoje: number | null;
   respostasDaIaHoje: number | null;
   contatos: number | null;
@@ -127,7 +127,7 @@ export async function carregarVisaoGeral(workspaceId: string, agora: Date = new 
     esperandoVoce: somarEtapas(funil, ETAPAS_QUE_ESPERAM_ALGUEM),
     campanhasAtivas,
     naFilaSegura,
-    filaSeguraEmAndamento: !estadoFila.error && estadoFila.data?.status === 'running',
+    filaSeguraEmAndamento: estadoFila.error ? null : estadoFila.data?.status === 'running',
     mensagensRecebidasHoje,
     respostasDaIaHoje,
     contatos,

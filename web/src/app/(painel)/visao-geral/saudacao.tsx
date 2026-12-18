@@ -23,11 +23,11 @@ export function Saudacao() {
   const agora = minuto === null ? null : new Date(minuto * 60_000);
 
   return (
-    <span className="visao-ola-linha">
+    <div className="visao-ola-linha">
       <h1 className="visao-ola-titulo">{agora ? saudacao(agora.getHours()) : 'Olá'}</h1>
       <span className="visao-relogio" aria-hidden="true">
         {agora ? horaMinuto(agora) : '--:--'}
       </span>
-    </span>
+    </div>
   );
 }
