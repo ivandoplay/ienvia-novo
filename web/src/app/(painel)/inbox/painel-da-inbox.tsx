@@ -1131,9 +1131,16 @@ function ListaDeConversas({ lista, filtros, chips, etiquetas, conversaId, ehDono
         ) : null}
         <div className="inbox-lista-cabecalho-dir">
           {lista.falhou ? null : (
-            <span>
-              {lista.temMais ? 'mais de ' : ''}
-              {plural(lista.conversas.length, 'conversa', 'conversas')}
+            <span className="inbox-total-conversas">
+              {lista.temMais ? (
+                <>
+                  <span className="inbox-total-prefixo">mais de</span>
+                  {' '}
+                </>
+              ) : null}
+              <strong>{lista.conversas.length}</strong>
+              {' '}
+              <span>{lista.conversas.length === 1 ? 'conversa' : 'conversas'}</span>
             </span>
           )}
           {lista.conversas.length > 0 ? (

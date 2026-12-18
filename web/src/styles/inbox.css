@@ -142,10 +142,39 @@
   font-weight: 720;
 }
 
-.inbox-lista-cabecalho span {
+.inbox-lista-cabecalho-dir > span {
   color: var(--text-secondary);
   font-size: 12px;
   font-variant-numeric: tabular-nums;
+}
+
+.inbox-lista-cabecalho-dir > .inbox-total-conversas {
+  display: inline-flex;
+  min-height: 28px;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--bg-card-subtle);
+  color: var(--text-main);
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.inbox-total-conversas strong {
+  color: var(--accent-bright);
+  font-size: 14px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.inbox-total-conversas > span {
+  color: var(--text-main);
+  font-size: inherit;
+  font-weight: inherit;
 }
 
 .inbox-busca-ativa {
@@ -2731,15 +2760,18 @@ dl.inbox-ia-recado {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 20px;
-  margin-left: 4px;
-  padding: 1px 6px;
+  min-width: 24px;
+  height: 24px;
+  margin-left: 5px;
+  padding: 0 6px;
+  border: 1px solid var(--accent-border);
   border-radius: 999px;
-  background: var(--accent);
-  color: var(--on-accent, #fff);
-  font-size: 11px;
-  font-weight: 700;
-  line-height: 1.5;
+  background: var(--accent-bright);
+  color: var(--bg-app);
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
   vertical-align: middle;
 }
 
