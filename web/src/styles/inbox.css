@@ -3100,3 +3100,28 @@ dl.inbox-ia-recado {
   .inbox[data-aberta='nao'] .inbox-crm-resumo-icone { color: var(--accent-bright); flex: 0 0 15px; }
   .inbox[data-aberta='nao'] .inbox-crm-resumo-seta { color: var(--text-secondary); flex: 0 0 15px; }
 }
+
+/* Computador: abas sempre visíveis, com o mesmo acabamento compacto da fila no celular. */
+@media (min-width: 901px) {
+  .inbox > .inbox-titulo { align-items: center; gap: 12px 18px; }
+  .inbox > .inbox-titulo h1 { letter-spacing: -0.025em; }
+  .inbox-crm-topo { gap: 8px; }
+  .inbox-crm-topo .crm-abas { gap: 2px; padding: 3px; border-radius: 11px; }
+  .inbox-crm-topo .crm-aba { min-height: 32px; padding-inline: 10px; border-radius: 8px; }
+  .inbox-crm-topo .crm-aba:focus-visible { outline: 2px solid var(--accent-bright); outline-offset: 1px; }
+  .inbox-crm-acoes { gap: 6px; }
+  .inbox-lista-topo { gap: 9px; }
+  .inbox-busca { gap: 0; border: 1px solid var(--border-strong); border-radius: 10px; background: var(--bg-card-subtle); }
+  .inbox-busca:focus-within { border-color: var(--accent-bright); }
+  .inbox-busca .campo, .inbox-busca > .btn { border: 0; background: transparent; box-shadow: none; }
+  .inbox-busca > .btn { min-width: 40px; color: var(--text-secondary); }
+  .inbox-busca > .btn:focus-visible { outline: 2px solid var(--accent-bright); outline-offset: -3px; }
+  .inbox-filtros { gap: 5px; }
+  .inbox-filtro { min-height: 30px; padding-inline: 7px; gap: 4px; font-size: 11.5px; }
+  .inbox-filtro-numero { min-width: 17px; height: 17px; padding-inline: 4px; font-size: 10px; }
+  .inbox-lista-cabecalho { padding-block: 8px; }
+}
+@media (min-width: 901px) and (max-width: 1240px) {
+  /* Evita uma terceira linha de filtros em notebooks sem mudar o nome acessível. */
+  .inbox-filtro-voce { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+}
