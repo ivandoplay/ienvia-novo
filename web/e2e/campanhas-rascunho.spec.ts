@@ -35,7 +35,7 @@ test.describe('Campanhas e Pastas de Mídia', () => {
       buffer: Buffer.from('OggS-audio-ficticio'),
     });
     await expect(page.getByText('saudacao.ogg')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Ouvir saudacao.ogg' })).toBeVisible();
+    await expect(page.getByRole('button', { name: /Ouvir áudio: saudacao\.ogg/ })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBeTruthy();
 
     // 2. Monta campanha com texto Spintax + bloco de Áudio PTT + lista via CSV colado
@@ -45,7 +45,7 @@ test.describe('Campanhas e Pastas de Mídia', () => {
       'Nome;Telefone;Cidade\nJoão Silva;86999110011;Teresina\nMaria Costa;86999110022;Parnaíba',
     );
     await page.getByLabel('Mensagem').fill('{Oi|Olá} {{primeiro_nome}}, temos oferta para {{cidade}}!');
-    await page.getByRole('button', { name: '+ Bloco de áudio' }).click();
+    await page.getByRole('button', { name: '+ Áudio', exact: true }).click();
     await expect(page.getByLabel('Enviar como mensagem de voz (PTT)')).toBeChecked();
 
     // 3. Gera prévia obrigatória e confirma disparo

@@ -34,7 +34,8 @@ test.describe('Campanhas e Pastas de Mídia', () => {
       mimeType: 'audio/ogg',
       buffer: Buffer.from('OggS-audio-ficticio'),
     });
-    await expect(page.getByText('saudacao.ogg')).toBeVisible();
+    await expect(page.getByRole('button', { name: /Ouvir áudio: saudacao/ })).toBeVisible();
+    await expect(page.locator('.f5-upload-global')).toHaveCount(0);
 
     // 2. Monta campanha com texto Spintax + bloco de Áudio PTT + lista via CSV colado
     await page.getByRole('tab', { name: /Montar campanha/ }).click();
@@ -43,7 +44,7 @@ test.describe('Campanhas e Pastas de Mídia', () => {
       'Nome;Telefone;Cidade\nJoão Silva;86999110011;Teresina\nMaria Costa;86999110022;Parnaíba',
     );
     await page.getByLabel('Mensagem').fill('{Oi|Olá} {{primeiro_nome}}, temos oferta para {{cidade}}!');
-    await page.getByRole('button', { name: '+ Bloco de áudio' }).click();
+    await page.getByRole('button', { name: '+ Áudio', exact: true }).click();
     await expect(page.getByLabel('Enviar como mensagem de voz (PTT)')).toBeChecked();
 
     // 3. Gera prévia obrigatória e confirma disparo
@@ -54,6 +55,10 @@ test.describe('Campanhas e Pastas de Mídia', () => {
     await page.getByRole('button', { name: 'Confirmar e iniciar disparo' }).click();
     await expect(page.getByText('Campanha confirmada e iniciada em ritmo seguro.')).toBeVisible();
     await expect(page.getByText('João Silva')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Destinatários', exact: true })).toBeVisible();
+    await expect(page.getByRole('table', { name: 'Destinatários e status da campanha' })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBeTruthy();
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 
     // 4. Pausa e retoma a campanha
     await page.getByRole('button', { name: 'Pausar' }).click();

@@ -13,12 +13,15 @@ export function Dialogo({
   aoFechar,
   children,
   largo = false,
+  bloquearFechamento = false,
 }: {
   titulo: string;
   aoFechar: () => void;
   children: ReactNode;
   /** Janela larga, para conteúdo que precisa de espaço (uma foto, por exemplo). */
   largo?: boolean;
+  /** Impede fechar enquanto uma ação irreversível está em andamento. */
+  bloquearFechamento?: boolean;
 }) {
   const referencia = useRef<HTMLDialogElement>(null);
   const idTitulo = useId();
@@ -37,6 +40,10 @@ export function Dialogo({
       ref={referencia}
       className={largo ? 'dialogo dialogo--largo' : 'dialogo'}
       aria-labelledby={idTitulo}
+      aria-busy={bloquearFechamento || undefined}
+      onCancel={(evento) => {
+        if (bloquearFechamento) evento.preventDefault();
+      }}
       onClose={(evento) => {
         // O aviso de "fechou" chega com atraso. Se a janela já foi reaberta (o modo de desenvolvimento
         // do React monta, desmonta e monta de novo), o aviso é antigo e não vale.
@@ -44,13 +51,13 @@ export function Dialogo({
       }}
       onClick={(evento) => {
         // Clique no fundo escuro (fora da caixa) fecha.
-        if (evento.target === evento.currentTarget) aoFechar();
+        if (!bloquearFechamento && evento.target === evento.currentTarget) aoFechar();
       }}
     >
       <div className="dialogo-caixa">
         <div className="dialogo-topo">
           <h2 id={idTitulo}>{titulo}</h2>
-          <button type="button" className="btn btn-secondary btn-sm btn-icon-only" onClick={aoFechar}>
+          <button type="button" className="btn btn-secondary btn-sm btn-icon-only" onClick={aoFechar} disabled={bloquearFechamento}>
             <Icone nome="fechar" className="icon-15" />
             <span className="so-leitor-de-tela">Fechar</span>
           </button>

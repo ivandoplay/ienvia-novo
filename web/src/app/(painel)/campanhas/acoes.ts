@@ -16,6 +16,16 @@ import type { ArquivoDeMidia, DetalheDaCampanha, PastaDeMidia, ResumoDeCampanha 
 
 const SESSAO_EXPIRADA = 'Sua sessão expirou. Entre de novo.';
 
+function conferirAgendamento(scheduledFor: string | null): string | null {
+  if (!scheduledFor) return null;
+  const horario = Date.parse(scheduledFor);
+  if (!Number.isFinite(horario)) return 'Informe uma data e hora válidas para o agendamento.';
+  if (horario < Date.now() + 60_000) {
+    return 'Escolha um horário pelo menos um minuto no futuro, ou deixe o campo vazio para iniciar após a confirmação.';
+  }
+  return null;
+}
+
 function atualizarCaminhos() {
   revalidatePath('/campanhas');
   revalidatePath('/visao-geral');
@@ -183,6 +193,9 @@ export async function salvarRascunhoCampanha(dados: {
   const sessao = await obterSessao();
   if (!sessao?.workspaceAtivo) return { ok: false, erro: SESSAO_EXPIRADA };
 
+  const erroAgendamento = conferirAgendamento(dados.scheduledFor);
+  if (erroAgendamento) return { ok: false, erro: erroAgendamento };
+
   const nome = (dados.name ?? '').replace(/\s+/g, ' ').trim();
   if (!nome || nome.length > 160) return { ok: false, erro: 'Dê um nome para a campanha.' };
   const validIds = (dados.instanceIds ?? []).filter(ehIdentificador);
@@ -313,6 +326,8 @@ export async function confirmarCampanha(
   const sessao = await obterSessao();
   if (!sessao?.workspaceAtivo) return { ok: false, erro: SESSAO_EXPIRADA };
   if (!ehIdentificador(campaignId)) return { ok: false, erro: 'Campanha inválida.' };
+  const erroAgendamento = conferirAgendamento(scheduledFor);
+  if (erroAgendamento) return { ok: false, erro: erroAgendamento };
 
   const supabase = await criarClienteServidor();
   const { data, error } = await supabase.rpc('confirm_my_campaign', {
